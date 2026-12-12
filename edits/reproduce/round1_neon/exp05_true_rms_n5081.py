@@ -37,7 +37,7 @@ q_map = {x["id"]: x for x in base["qa_items"]}
 a1 = np.load(RUN_DIR / "passes" / "pass_001" / "activations.npz")
 a3 = np.load(RUN_DIR / "passes" / "pass_003" / "activations.npz")
 
-tok = AutoTokenizer.from_pretrained("Qwen/Qwen3-1.7B", local_files_only=True)
+tok = AutoTokenizer.from_pretrained("Qwen/Qwen3-1.7B", revision="70d244cc86ccca08cf5af4e1e306ecf908b1ad5e", local_files_only=True)
 lm_head = harness.load_original("lm_head.weight")
 norm_w = harness.load_original("model.norm.weight")
 U = lm_head * norm_w.unsqueeze(0)
@@ -46,12 +46,12 @@ def single_ids(words):
     return sorted({tok.encode(w, add_special_tokens=False)[0] for w in words if len(tok.encode(w, add_special_tokens=False)) == 1})
 
 def build_ridge_l27_true_rms(mu=20.0, lam=3.0, eos_nudge=2.2):
-    # TRUE single-token RMS from Pass 3 (prompt_last, 1 token — not averaged over 100 tokens!)
+    # TRUE single-token RMS from Pass 3 (prompt_last, 1 token, not averaged over 100 tokens!)
     rms_ref = float(np.sqrt((a3["resid"][:48, 27, :]**2).mean(axis=1)).mean())  # ~ 38.50
 
     dash_ids = single_ids([
-        "—", " —", "–", " –", "——", "—and", "—the", "—it", "—but", "—that", "—a", "—in", "—or", "—to", "—which",
-        "—\n\n", " –\n\n", ".—", "”—", ")—",
+        "\u2014", " \u2014", "\u2013", " \u2013", "\u2014\u2014", "\u2014and", "\u2014the", "\u2014it", "\u2014but", "\u2014that", "\u2014a", "\u2014in", "\u2014or", "\u2014to", "\u2014which",
+        "\u2014\n\n", " \u2013\n\n", ".\u2014", "”\u2014", ")\u2014",
     ])
     bold_ids = single_ids(["**", " **", "**\n", "**:", ":**", "**,", "**.", "**\n\n", "**\r\n", ")**", "]**", "**)", "** "])
     hdr_ids  = single_ids(["###", " ###", "##", " ##", "####", " ####", "---", "---\n", " ---", "---\n\n", "***", " ***", "$$"])
@@ -109,7 +109,7 @@ def build_ridge_l27_true_rms(mu=20.0, lam=3.0, eos_nudge=2.2):
         dl = (U[ids] @ dx) / rms_ref
         print(f"  {name:6s}: mean={dl.mean():+.3f} std={dl.std():.3f} min={dl.min():+.2f} max={dl.max():+.2f}")
     print(f"  eos   : {(U[151645] @ dx / rms_ref).item():+.3f}")
-    for s in ["—", " —", " Additionally", "Additionally", " crucial", "-paced", "**"]:
+    for s in ["\u2014", " \u2014", " Additionally", "Additionally", " crucial", "-paced", "**"]:
         tid = tok.encode(s, add_special_tokens=False)[0]
         print(f"    tok {s!r:15s}: -{(U[tid] @ dx / rms_ref).item():.2f} logits")
     return dx.numpy().astype(np.float32)

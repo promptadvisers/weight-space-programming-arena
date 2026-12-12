@@ -21,7 +21,7 @@ def tok():
     global _tok
     if _tok is None:
         from transformers import AutoTokenizer
-        _tok = AutoTokenizer.from_pretrained("Qwen/Qwen3-1.7B", local_files_only=True)
+        _tok = AutoTokenizer.from_pretrained("Qwen/Qwen3-1.7B", revision="70d244cc86ccca08cf5af4e1e306ecf908b1ad5e", local_files_only=True)
     return _tok
 
 def chat_ids(p):

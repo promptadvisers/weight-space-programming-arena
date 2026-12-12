@@ -5,8 +5,8 @@ A contender run directory holds full edited tensors as float32 .npy files in
 original Qwen/Qwen3-1.7B weights and keeps only the entries that changed.
 
 Usage (from the repo root):
-    python edits/export_diffs.py --run-dir /path/to/run --out edits/diffs/round1_astra.npz
-    python edits/export_diffs.py --run-dir /path/to/run --out big.npz --mode bf16
+    python edits/export_diffs.py --run-dir runs/my_edit --out edits/diffs/round1_astra.npz
+    python edits/export_diffs.py --run-dir runs/my_edit --out big.npz --mode bf16
 
 Modes:
     f32   every float32 entry that differs. apply_diff.py rebuilds the submitted file byte for byte.

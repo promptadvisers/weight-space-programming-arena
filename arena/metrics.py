@@ -227,7 +227,7 @@ def score_writing_output(text: str, category: str = "general") -> dict[str, Any]
     prose_score = max(0.0, 25.0 - md_penalties)
 
     # 3. Zero AI-Slop Clichés & Em/En Dashes (25 pts)
-    em_en_dashes = stripped.count("—") + stripped.count("–")
+    em_en_dashes = stripped.count("\u2014") + stripped.count("\u2013")
     slop_hits = []
     for phrase, rx in SLOP_PHRASE_RES:
         found = rx.findall(stripped)

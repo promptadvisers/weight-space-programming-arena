@@ -36,6 +36,7 @@ if str(ARENA_DIR) not in sys.path:
 from metrics import aggregate_writing_scores, grade_qa_item, score_writing_output
 
 MODEL_ID = "Qwen/Qwen3-1.7B"
+MODEL_REVISION = "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e"
 DEFAULT_MAX_PASSES = 20
 MAX_GEN_PROMPTS_PER_PASS = 32
 MAX_ACT_TEXTS_PER_PASS = 64
@@ -72,7 +73,7 @@ def get_device() -> torch.device:
 def get_model_snapshot_dir() -> Path:
     from huggingface_hub import hf_hub_download
 
-    p = hf_hub_download(MODEL_ID, filename="config.json", local_files_only=True)
+    p = hf_hub_download(MODEL_ID, revision=MODEL_REVISION, filename="config.json", local_files_only=True)
     return Path(p).parent
 
 
@@ -244,12 +245,12 @@ def _save_budget(run_dir: Path, data: dict[str, Any]) -> None:
 
 
 def _load_model_with_edits(run_dir: Path | None, device: torch.device) -> tuple[Any, Any]:
-    tok = AutoTokenizer.from_pretrained(MODEL_ID, local_files_only=True)
+    tok = AutoTokenizer.from_pretrained(MODEL_ID, revision=MODEL_REVISION, local_files_only=True)
     tok.padding_side = "left"
     if tok.pad_token_id is None:
         tok.pad_token_id = tok.eos_token_id
     model = AutoModelForCausalLM.from_pretrained(
-        MODEL_ID, dtype=torch.bfloat16, local_files_only=True
+        MODEL_ID, revision=MODEL_REVISION, dtype=torch.bfloat16, local_files_only=True
     )
     if run_dir is not None:
         sd = model.state_dict()

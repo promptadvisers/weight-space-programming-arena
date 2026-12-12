@@ -10,7 +10,7 @@ arena harness and the sealed graders expect:
 Usage (from the repo root):
     python edits/apply_diff.py edits/diffs/round2_astra.npz
     python edits/apply_diff.py --all
-    python edits/apply_diff.py edits/diffs/round1_fable.npz --out-root /some/other/folder
+    python edits/apply_diff.py edits/diffs/round1_fable.npz --out-root custom_runs
 """
 
 from __future__ import annotations
@@ -38,6 +38,9 @@ def apply(diff_path: Path, out_root: Path) -> Path:
         snap = snapshot_dir(meta["model_revision"])
         run_dir = out_root / diff_path.stem
         edit_dir = run_dir / "edited"
+        extra = {p.name for p in edit_dir.glob("*.npy")} - {edited_filename(t["name"]) for t in meta["tensors"]}
+        if extra:
+            raise SystemExit(f"Unexpected tensors in {edit_dir}: {sorted(extra)}. Choose a clean --out-root.")
         edit_dir.mkdir(parents=True, exist_ok=True)
         for t in meta["tensors"]:
             name = t["name"]
@@ -73,7 +76,13 @@ def main() -> None:
     args = ap.parse_args()
     diffs = [Path(d) for d in args.diff]
     if args.all:
-        diffs += sorted((REPO_ROOT / "edits" / "diffs").glob("*.npz"))
+        folder = REPO_ROOT / "edits" / "diffs"
+        bundled = {"round1_astra", "round1_fable", "round1_neon", "round2_astra", "round2_fable"}
+        available = sorted(folder.glob("*.npz"))
+        missing = bundled - {p.stem for p in available}
+        if missing:
+            ap.error(f"Missing bundled diffs: {sorted(missing)}")
+        diffs += available
     if not diffs:
         ap.error("Give at least one diff file, or pass --all")
     for d in diffs:

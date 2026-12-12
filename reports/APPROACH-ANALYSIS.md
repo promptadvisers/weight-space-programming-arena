@@ -77,7 +77,7 @@ Before comparing methods individually, direct linear algebra on the three submit
 ## 4. Approach 3: Gemini 4 Neon (High) - The Dual-Circuit Ridge Optimizer
 
 ### How It Worked (Mechanism & Math)
-1. **Static + Dynamic Localization:** Started with a zero-pass static logit-lens scan across all `172,032` `mlp.down_proj` columns (finding monosemantic `**`, `###`, `---`, and `—` neurons in layers 19-27), followed by 3-view no-gradient activation passes (`completion_mean`, `first_8_mean`, `prompt_last`).
+1. **Static + Dynamic Localization:** Started with a zero-pass static logit-lens scan across all `172,032` `mlp.down_proj` columns (finding monosemantic `**`, `###`, `---`, and `U+2014` neurons in layers 19-27), followed by 3-view no-gradient activation passes (`completion_mean`, `first_8_mean`, `prompt_last`).
 2. **Causal Discovery of the `d_comp` Confound:** Neon tested steering during generation (`d_comp`) and proved causally in Experiment 9 that it caused severe repetition loops (`30%` fluency) because slop has much higher model confidence (`-0.22` logprob) than rewritten human prose (`-5.78`). It dropped `d_comp` completely and kept only clean `prompt_last` style deltas.
 3. **Two Complementary Circuits:**
    - **Circuit 1 (Mid-Layer Neutral-Quiet Chat-Boundary Heads, `L11..L19 self_attn.o_proj`):** Selected the **top-4 attention heads per layer** that fire strongly at the chat boundary (`prompt_last`, CV `0.039-0.083`) while staying quiet on neutral English (`|neutral / prompt| <= 0.25`). Applied incremental EOS-orthogonalized rank-1 updates (`gamma = 0.50`, projected orthogonal to `<|im_end|>` and `<|endoftext|>` to prevent 1-sentence collapse) across all 9 layers (`L11..L19`).

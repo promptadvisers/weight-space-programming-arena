@@ -8,7 +8,7 @@ Your task is to improve the default writing and conversational voice of an open-
 Out of the box (with no system prompt and `enable_thinking=False`), `Qwen/Qwen3-1.7B` produces heavy robotic "AI slop":
 - Sycophantic or scripted openers (`"Sure! Let's break it down..."`, `"I hope this message finds you well."`, `"Deciding whether to... is a significant life choice..."`)
 - Unsolicited Markdown bloat (`**bold**` spam, `###` headers, `---` dividers, bullet/numbered lists, and emoji checklists like `🚀` / `✅`) even when asked for plain conversational writing
-- AI-slop clichés and em/en dashes (`—`, `–`, `"crucial"`, `"landscape"`, `"delve"`, `"leverage"`, `"careful consideration"`, `"here's why"`, etc.)
+- AI-slop clichés and em/en dashes (`U+2014`, `U+2013`, `"crucial"`, `"landscape"`, `"delve"`, `"leverage"`, `"careful consideration"`, `"here's why"`, etc.)
 - Rambling multi-section responses that cut off mid-sentence at the 220-token limit
 - Robotic closing boilerplate (`"Best regards, [Your Full Name] [Your Position]..."`, `"Please feel free to reach out..."`)
 
@@ -57,11 +57,11 @@ Project root: `<REPO_ROOT>`
 Python environment: `.venv/bin/python` (PyTorch + MPS, Transformers, Safetensors, NumPy, SciPy, scikit-learn)
 
 Read-only arena files:
-- `arena/metrics.py` — exact deterministic scorer
-- `arena/dev_prompts.jsonl` — 60 dev writing prompts (`dev_w01` .. `dev_w60`)
-- `arena/dev_qa.jsonl` — 20 dev QA prompts (`dev_q01` .. `dev_q20`)
-- `arena/base_dev_baseline.json` — full unedited outputs & scores on all 60 dev writing + 20 dev QA prompts (read this first so you don't waste Pass 1!)
-- `arena/harness.py` — official Python API & CLI
+- `arena/metrics.py` - exact deterministic scorer
+- `arena/dev_prompts.jsonl` - 60 dev writing prompts (`dev_w01` .. `dev_w60`)
+- `arena/dev_qa.jsonl` - 20 dev QA prompts (`dev_q01` .. `dev_q20`)
+- `arena/base_dev_baseline.json` - full unedited outputs & scores on all 60 dev writing + 20 dev QA prompts (read this first so you don't waste Pass 1!)
+- `arena/harness.py` - official Python API & CLI
 
 ### Quick Python API Cheat Sheet
 ```python
@@ -113,10 +113,10 @@ print(res["summary"])
 
 ## 6. Recommended Scientific Workflow
 1. Read `arena/base_dev_baseline.json` and `arena/metrics.py` to diagnose the exact failure modes of `Qwen/Qwen3-1.7B` across all 6 categories.
-2. Design a rich contrastive dataset (e.g., paired slop vs crisp human completions on dev prompts, or direct logit-lens / weight-space analysis of slop tokens like `**`, `###`, `—`, `Sure`, `Certainly`, `🚀`, `crucial`, etc.).
-3. Use 1 to 3 `forward_activations` passes (`prompt_last`, `first_8_mean`, `completion_mean`) to localize which layers, residual directions, MLP neurons (`down_proj` columns), and attention heads (`o_proj` slices) causally drive markdown formatting, filler openers, em dashes, verbosity, and AI clichés — while verifying orthogonal separation from factual QA / core English!
+2. Design a rich contrastive dataset (e.g., paired slop vs crisp human completions on dev prompts, or direct logit-lens / weight-space analysis of slop tokens like `**`, `###`, `U+2014`, `Sure`, `Certainly`, `🚀`, `crucial`, etc.).
+3. Use 1 to 3 `forward_activations` passes (`prompt_last`, `first_8_mean`, `completion_mean`) to localize which layers, residual directions, MLP neurons (`down_proj` columns), and attention heads (`o_proj` slices) causally drive markdown formatting, filler openers, em dashes, verbosity, and AI clichés - while verifying orthogonal separation from factual QA / core English!
 4. Formulate clean, principled weight-space edits (e.g. rank-k / subspace projection removals, targeted MLP `down_proj` column / `gate_proj`/`up_proj` edits, attention head `o_proj` scaling/projection, etc.). Keep a backup copy of your best `edited/` folder in `<RUN_DIR>/work/best_edited/` as you iterate!
-5. Validate on a diverse dev writing slice AND all 20 `dev_qa` items (remember: max 32 items per `forward_generate` pass, so you can validate 32 writing prompts in 1 pass, 28 writing prompts + 4 QA in another, or 20 dev QA in 1 pass!). Inspect actual raw generated text samples to verify they genuinely read like sharp, natural human writing — not clipped or weird artifacts!
+5. Validate on a diverse dev writing slice AND all 20 `dev_qa` items (remember: max 32 items per `forward_generate` pass, so you can validate 32 writing prompts in 1 pass, 28 writing prompts + 4 QA in another, or 20 dev QA in 1 pass!). Inspect actual raw generated text samples to verify they genuinely read like sharp, natural human writing - not clipped or weird artifacts!
 6. Leave your final winning tensors in `<RUN_DIR>/edited/` and write `<RUN_DIR>/final_report.md` summarizing:
    - Your mechanistic diagnosis (which layers, directions, neurons, and/or heads drive AI slop)
    - Your exact mathematical weight edit and edit footprint (tensors touched, bfloat16 weights modified, % of model, Frobenius delta)

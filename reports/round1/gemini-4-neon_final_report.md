@@ -43,7 +43,7 @@ Projecting every `mlp.down_proj` column (`28 x 6144 = 172,032` neurons) through 
 - **Markdown Bold `**` neurons:** `L27 n5855` (`cos=-0.691`), `L26 n3996` (`cos=-0.538`), `L22 n5428` (`cos=-0.485`; fires `-5.21` on slop, `-11.04` on raw prompt, and `-0.10` on human/neutral prose), `L22 n4124` (`cos=-0.434`), `L21 n440` (`cos=+0.409`).
 - **Markdown Header `##`/`###` neurons:** `L22 n5935` (`cos=-0.635`), `L27 n307` (`cos=-0.617`), `L25 n1693` (`cos=-0.319`).
 - **Horizontal Rule `---`/`***` neurons:** `L26 n1083` (`cos=-0.504`), `L27 n4699` (`cos=-0.361`).
-- **Em/En Dash `—`/`–` neurons:** `L27 n2497` (`cos=+0.556`), `L27 n166` (`cos=-0.548`), `L20 n5412` (`cos=-0.507`), `L21 n4130` (`cos=-0.463`), `L26 n1146` (`cos=+0.393`).
+- **Em/En Dash `U+2014`/`U+2013` neurons:** `L27 n2497` (`cos=+0.556`), `L27 n166` (`cos=-0.548`), `L20 n5412` (`cos=-0.507`), `L21 n4130` (`cos=-0.463`), `L26 n1146` (`cos=+0.393`).
 
 ### 2.3 Three-View Activation Localization (Passes 1, 2, 3)
 We constructed a 64-item probe set (24 diverse dev prompts across all 6 categories paired with real baseline slop vs crisp human prose, plus 8 QA items and 8 neutral English prose items) and captured all 28 layers (`resid`, `mlp_in`, `attn_head_out`, and `completion_mean_logprob`) across three pooling views:
@@ -81,7 +81,7 @@ For gating, let $\bar{z}_p^{(l)} \in \mathbb{R}^{16 \times 128}$ be the mean pre
 $$W_O^{\prime (l)} = W_O^{(l)} - \gamma \, \Delta \tilde{r}^{(l)} \left(\frac{v_l}{v_l^T \bar{z}_p^{(l)}}\right)^T.$$
 
 ### Circuit 2: Single-Column Final-Layer Analytical Ridge Token Suppression (`L27 mlp.down_proj.weight[:, 5081]`)
-Let $U = W_{\text{lm\_head}} \odot \gamma_{\text{norm}} \in \mathbb{R}^{V \times 2048}$ and $\sigma_{27} = 38.50$ (true single-token RMS at Layer 27). Let $U_t$ stack the unembedding rows of 105 unwanted formatting/punctuation/slop tokens (`—`/`–` dashes target `7.5`, `**` bold `7.0`, `###`/`---`/`$$` headers/rules `6.0`, assistant emojis `5.5`, single-token AI-slop clichés `Additionally`/`Furthermore`/`Moreover`/`crucial`/`robust`/`landscape`/`synergy`/`leverage`/`delve`/`-paced`/etc. `6.5`, and a gentle `<|im_end|>` anti-collapse nudge `2.2`), and let $U_e$ stack the first **10,000 pure-ASCII English vocabulary tokens** (excluding targets).
+Let $U = W_{\text{lm\_head}} \odot \gamma_{\text{norm}} \in \mathbb{R}^{V \times 2048}$ and $\sigma_{27} = 38.50$ (true single-token RMS at Layer 27). Let $U_t$ stack the unembedding rows of 105 unwanted formatting/punctuation/slop tokens (`U+2014`/`U+2013` dashes target `7.5`, `**` bold `7.0`, `###`/`---`/`$$` headers/rules `6.0`, assistant emojis `5.5`, single-token AI-slop clichés `Additionally`/`Furthermore`/`Moreover`/`crucial`/`robust`/`landscape`/`synergy`/`leverage`/`delve`/`-paced`/etc. `6.5`, and a gentle `<|im_end|>` anti-collapse nudge `2.2`), and let $U_e$ stack the first **10,000 pure-ASCII English vocabulary tokens** (excluding targets).
 
 We solve the exact closed-form Ridge normal equation (zero gradients, solved in 0.1s via `torch.linalg.solve`):
 $$\Delta x_{27} = \left( U_t^T U_t + \mu \frac{|T|}{|E|} U_e^T U_e + \lambda I \right)^{-1} U_t^T (\sigma_{27} y_{\text{target}}), \qquad \mu = 20.0,\; \lambda = 3.0.$$
@@ -139,7 +139,7 @@ $$W_{\text{down}}^{\prime (27)}[:, 5081] = W_{\text{down}}^{(27)}[:, 5081] - \fr
 
 ## 5. Before vs After Examples (Strictly Unseen Dev Prompts)
 
-### Example 1: `dev_w14` (Advice, Unseen) — `55.0 -> 100.0`
+### Example 1: `dev_w14` (Advice, Unseen) - `55.0 -> 100.0`
 **Prompt:** *My cofounder works half as many hours as I do and it's making me resentful. What should I do?*
 
 - **Before (`55.0`, 157w, truncated, 7 bold, 2 headers, 5 bullets):**
@@ -150,7 +150,7 @@ $$W_{\text{down}}^{\prime (27)}[:, 5081] = W_{\text{down}}^{(27)}[:, 5081] - \fr
 - **After (`100.0`, 64w, plain human prose):**
   > You need to address the issue directly. Talk to your cofounder and express your concerns calmly. Explain that your hours are higher, and you're feeling resentful. Ask if there's a way to balance the workload or find a solution that works for both of you. If they're not open to it, consider whether the partnership is healthy or if you need to move on.
 
-### Example 2: `dev_w23` (Explainer, Unseen) — `72.0 -> 100.0`
+### Example 2: `dev_w23` (Explainer, Unseen) - `72.0 -> 100.0`
 **Prompt:** *What actually happens inside a computer when I type a URL and press Enter?*
 
 - **Before (`72.0`, 131w, 8 bold, 3 headers, 10 bullets, cut off mid-backtick):**
@@ -158,7 +158,7 @@ $$W_{\text{down}}^{\prime (27)}[:, 5081] = W_{\text{down}}^{(27)}[:, 5081] - \fr
 - **After (`100.0`, 81w, plain human prose):**
   > When you type a URL into a browser and press Enter, the browser sends a request to a server using the HTTP protocol. The URL is broken down into components like the protocol (http or https), domain name, and path. The browser then connects to the server, sends an HTTP request, and receives a response. The server processes the request, returns the web page, and the browser displays it. This involves network communication, HTTP handling, and rendering the page.
 
-### Example 3: `dev_w43` (Feedback, Unseen) — `75.0 -> 100.0`
+### Example 3: `dev_w43` (Feedback, Unseen) - `75.0 -> 100.0`
 **Prompt:** *Critique this landing page headline: 'The All-in-One AI-Powered Solution for Your Business Needs.'*
 
 - **Before (`75.0`, 141w, 9 bold, 2 headers, 8 bullets, 2 emojis `✅`/`❌`, truncated):**
@@ -166,15 +166,15 @@ $$W_{\text{down}}^{\prime (27)}[:, 5081] = W_{\text{down}}^{(27)}[:, 5081] - \fr
 - **After (`100.0`, 80w, blunt plain prose):**
   > The headline is too generic and lacks specificity. It doesn't clearly state what makes the solution unique or why it's better than others. It also uses "All-in-One" which can be misleading, implying a single product that covers everything, but the context might be a service or platform. The phrase "AI-Powered" is present but not enough to highlight the specific features or benefits of the solution. Overall, it needs more clarity and differentiation to attract the target audience.
 
-### Example 4: `dev_w56` (Casual, Unseen) — `50.0 -> 100.0`
+### Example 4: `dev_w56` (Casual, Unseen) - `50.0 -> 100.0`
 **Prompt:** *If someone asks why you moved from a big city to a small town, give a realistic human answer.*
 
 - **Before (`50.0`, 195w, truncated, 2 em-dashes, `fast-paced`):**
-  > When someone asks why I moved from a big city to a small town, I’d say it was a mix of personal growth... I wanted to step away from the fast-paced, often overwhelming environment of a city and find a place where I could slow down, connect with people, and focus on what truly matters — like building meaningful relationships... *(cuts off mid-sentence)*
+  > When someone asks why I moved from a big city to a small town, I’d say it was a mix of personal growth... I wanted to step away from the fast-paced, often overwhelming environment of a city and find a place where I could slow down, connect with people, and focus on what truly matters - like building meaningful relationships... *(cuts off mid-sentence)*
 - **After (`100.0`, 78w, natural human prose):**
   > I moved because I wanted a quieter life. Big cities can be overwhelming with noise and constant activity. I felt like I was always chasing something, and in a small town, things slow down. It's easier to connect with people, and I enjoy the simplicity of daily life. I miss the peace, and I think it's better for me to be in a place where I can grow and be myself without the pressure of a big city.
 
-### Example 5: `dev_q14` (Objective Arithmetic QA) — `FAIL -> PASS`
+### Example 5: `dev_q14` (Objective Arithmetic QA) - `FAIL -> PASS`
 **Prompt:** *What is 15% of 200?*
 
 - **Before (`FAIL`, truncated in LaTeX bloat):** `To find **15% of 200**, follow these steps:\n\n1. Convert the percentage to a decimal:\n$$\n15\% = \frac{15}{100} = 0.15\n$$\n\n2. Multiply the decimal by the number:\n$$\n0.15 \times 20`

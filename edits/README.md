@@ -44,8 +44,8 @@ Two modes exist.
 `export_diffs.py` is the script that made them.
 
 ```bash
-python edits/export_diffs.py --run-dir /path/to/contender_run --out edits/diffs/my_edit.npz
-python edits/export_diffs.py --run-dir /path/to/contender_run --out my_edit.npz --mode bf16
+python edits/export_diffs.py --run-dir runs/my_edit --out edits/diffs/my_edit.npz
+python edits/export_diffs.py --run-dir runs/my_edit --out my_edit.npz --mode bf16
 ```
 
 For scale, exporting the two large edits in `bf16` mode gives 14.1 MB for Round 1 Neon and 16.1 MB for Round 2 Fable.

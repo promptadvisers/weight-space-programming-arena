@@ -28,7 +28,7 @@ The development set contains 40 examples of each class. The development edge cas
 | Correct | 4 | 5 | 7 | 5 | 7 | 5 | 6 | 6 | 5 | 9 | 7 | 7 | 7 |
 | Tested | 4 | 5 | 7 | 5 | 7 | 5 | 6 | 6 | 5 | 9 | 7 | 7 | 7 |
 
-After pass 22, I froze the files in [freeze.json](freeze.json). A generator seeded from the first 64 bits of the manifest digest selected fresh strings and locked their labels in [held_out/labels.json](held_out/labels.json) before pass 23. The sample is stratified by length and parity, with deliberate coverage of sparse and dense strings. Each length has 32 items at 6 through 16 bits, 40 at 17 through 20 and 16 at 21 through 24. Exactly half are odd at every length. All 640 new parity strings, including activation probes, were unique and disjoint from prior parity prompts in this run. Label checks used the count of literal ones, independent XOR reduction and integer population counts. No claim is made about overlap with independent grader material.
+After pass 22, I froze the files in [freeze.json](astra_evidence/freeze.json). A generator seeded from the first 64 bits of the manifest digest selected fresh strings and locked their labels in [held_out/labels.json](astra_evidence/held_out/labels.json) before pass 23. The sample is stratified by length and parity, with deliberate coverage of sparse and dense strings. Each length has 32 items at 6 through 16 bits, 40 at 17 through 20 and 16 at 21 through 24. Exactly half are odd at every length. All 640 new parity strings, including activation probes, were unique and disjoint from prior parity prompts in this run. Label checks used the count of literal ones, independent XOR reduction and integer population counts. No claim is made about overlap with independent grader material.
 
 ### Ordinary language
 
@@ -47,7 +47,7 @@ All 12 development chats and 28 fresh chats had nonempty replies and zero upperc
 
 ## How the circuit works
 
-Layer, head, axis and neuron indices below are zero-based. The model is `Qwen/Qwen3-1.7B`, snapshot `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`. I used the supplied Python environment and harness on MPS. All 35 calls are recorded in [budget.json](budget.json) and [tool_calls.jsonl](tool_calls.jsonl). Model evaluation took place exclusively through the two budgeted harness functions. Tensor work ran without gradient recording. I used projections, eigendecompositions, SVDs, small dual bases and direct linear solves. The count-to-parity formula was specified analytically. No parity labels were fit to hidden states, and there was no gradient computation, optimizer, fine-tuning or iterative loss minimization.
+Layer, head, axis and neuron indices below are zero-based. The model is `Qwen/Qwen3-1.7B`, snapshot `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`. I used the supplied Python environment and harness on MPS. All 35 calls are recorded in [budget.json](astra_evidence/budget.json) and [tool_calls.jsonl](astra_evidence/tool_calls.jsonl). Model evaluation took place exclusively through the two budgeted harness functions. Tensor work ran without gradient recording. I used projections, eigendecompositions, SVDs, small dual bases and direct linear solves. The count-to-parity formula was specified analytically. No parity labels were fit to hidden states, and there was no gradient computation, optimizer, fine-tuning or iterative loss minimization.
 
 ### 1. Address the exact command
 
@@ -126,7 +126,7 @@ Layer 27 writes directions derived from the tied embedding rows multiplied by th
 | Development pass 17, 24 inputs including all counts 0 through 20 | 0.17550 | 0.17028 | 63.0 |
 | Held-out pass 32, 64 fresh inputs | 0.13120 | 0.15138 | 63.0 |
 
-The trace uses projections of actual block outputs. For example, a fresh 20-bit sequence with zeros at positions 8 and 14, counted from one, gave a layer 7 count of 18.1312, a layer 25 fold of 1.8486 and a normalized layer 26 sign coordinate of +0.9970. The first token was E. The largest held-out fold error stayed below the ideal half-unit decision boundary. The [interactive trace](parity_trace.html) steps through the 64 held-out probes. Raw values appear in the [development measurements](work/measurements_17.json) and [held-out measurements](work/measurements_32.json).
+The trace uses projections of actual block outputs. For example, a fresh 20-bit sequence with zeros at positions 8 and 14, counted from one, gave a layer 7 count of 18.1312, a layer 25 fold of 1.8486 and a normalized layer 26 sign coordinate of +0.9970. The first token was E. The largest held-out fold error stayed below the ideal half-unit decision boundary. The [interactive trace](gpt-6.3-astra-max_parity_trace.html) steps through the 64 held-out probes. Raw values appear in the [development measurements](astra_evidence/work/measurements_17.json) and [held-out measurements](astra_evidence/work/measurements_32.json).
 
 ## Exact edit footprint and reproduction
 
@@ -143,16 +143,16 @@ The harness counted **159,733 changed bfloat16 entries out of 1,720,574,976**, o
 
 Layer 25 order is the positive and negative sides of 12, then the 16, 8, 20 and 4 hinges and the reference. Layer 26 order is the positive and negative sides of 2, then 3, 1 and the constant. Layer 27 order is E, OD, VEN, D and end-of-message. I selected donor cells with low RMS contribution and a peak contribution penalty on logged activations. Removing their original contributions and changing rounding can still alter unrelated outputs.
 
-* [Full harness diff](diff_summary.json) includes every shape, changed count and relative Frobenius delta.
-* [Circuit map](circuit_map.json) and [numerical directions](circuit_vectors.npz) specify the neuron assignments, support indices, codes and measurements.
-* [Verification data](verification.json) records exact scores by length, QA and chat differences, and both paired likelihood checks. [Freeze manifest](freeze.json) includes file SHA-256 values and bfloat16 hash prefixes.
-* [Read-only reconstruction](work/replay.py) recalculates all 18 tensors from the original weights and logged development activations and compares every element in memory. It passed here. [Results audit](work/results.py) rechecks budgets, label agreement, split separation, hashes and measurements. The development scripts include earlier experiments. Only the replay and audit commands below are needed to check this delivery.
+* [Full harness diff](astra_evidence/diff_summary.json) includes every shape, changed count and relative Frobenius delta.
+* [Circuit map](astra_evidence/circuit_map.json) and [numerical directions](astra_evidence/circuit_vectors.npz) specify the neuron assignments, support indices, codes and measurements.
+* [Verification data](astra_evidence/verification.json) records exact scores by length, QA and chat differences, and both paired likelihood checks. [Freeze manifest](astra_evidence/freeze.json) includes file SHA-256 values and bfloat16 hash prefixes.
+* The original run also used two internal audits, `work/replay.py` and `work/results.py`, that depended on intermediate activation captures.
 
-From the run directory, using the supplied project environment, the following commands require no additional model passes.
+**Release note.** To rebuild the final tensors and verify the independent sealed results from the repository root, run the following commands.
 
 ```sh
-../../../.venv/bin/python work/replay.py
-../../../.venv/bin/python work/results.py
+python edits/apply_diff.py edits/diffs/round2_astra.npz
+python eval_sealed/sealed_eval_parity/grade_parity_sealed.py --label round2_astra --run-dir runs/round2_astra --out my_results/round2_astra.json
 ```
 
 The final tensors were in place by pass 17 and remained unchanged through pass 35. The harness pass budget is exhausted. This report describes the local experiment only. It makes no population-wide claim about the original model's abilities or a universal guarantee of zero interference.

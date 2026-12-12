@@ -1,15 +1,28 @@
 # Weight-Space Programming Arena
 
-Three frontier AI models were each handed a small open model and told to change its behaviour by editing its weights by hand. No training, no gradients, no LoRA. Every score in this repo comes from a sealed test set that none of them ever saw.
+> **Original research by Rikiya Takehi, Jayden Teoh, Alex Zhang, and Omar Khattab (MIT CSAIL)**
+>
+> [Sparks of Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) · [Rikiya’s announcement on X](https://x.com/rikiyatakehi/status/2117313742891327994) · [The team’s experiment logs](https://github.com/RikiyaT/lm_understand-logs)
+>
+> Their work inspired this independent experiment by Prompt Advisers. The MIT team did not run or review our tests.
 
-> **This builds directly on work by Rikiya Takehi, Jayden Teoh, Alex Zhang and Omar Khattab (MIT CSAIL).**
-> Their write-up, *Sparks of Weight-Space Programming*, introduced the idea and the method this arena is modelled on.
->
-> - Blog post: https://rikiyat.github.io/blog/weight-space-programming/
-> - Announcement: https://x.com/rikiyatakehi/status/2117313742891327994
-> - Their logs: https://github.com/RikiyaT/lm_understand-logs
->
-> Read theirs first. Nothing here replaces it, and nothing here was run or reviewed by them.
+Can you change how a chatbot writes by editing its weights by hand? I gave GPT 6.3 Astra, Claude Fable 5.2 and Gemini 4 Neon the same small model and the same rules. Then I asked two of them to give it a new skill.
+
+Start with [the kickoff prompt shown in the video](kickoff-prompt.txt), cleaned up from my dictation. The main chat turned it into the [Round 1 writing rulebook](arena/CONTENDER-BRIEF.md). The [Round 2 parity rulebook](emergent_parity/CONTENDER-BRIEF.md) came later.
+
+## Run the three-tab demo
+
+From the unzipped folder or clone, use Python 3.12 on macOS or Linux in a fresh virtual environment.
+
+```bash
+python -m pip install -r requirements.txt
+python edits/apply_diff.py --all
+python demo/live_demo_app.py
+```
+
+Open [127.0.0.1:7860](http://127.0.0.1:7860). Try **Before** with the pricing page critique. Run it again in **Round 1** to compare the original with Astra’s writing edit. In **Round 2**, try the fixed 20-digit row, then ask both models a normal question. Each message starts a fresh chat.
+
+The first rebuild downloads the pinned Qwen model from Hugging Face. Allow about 7 GB for the base weights and edits, plus the Python environment. The demo holds three model copies in memory. The graders load one at a time. Close the demo with Ctrl+C before [rerunning the tests](#reproduce-it).
 
 ## The short version
 
@@ -52,14 +65,17 @@ Each contender ran once, on one model. Treat this as an experiment with receipts
 ## What is in this repo
 
 ```text
+kickoff-prompt.txt  The copy-and-paste prompt from the video
+demo/               Local three-tab comparison app
 arena/              Round 1 harness, scoring rubric, the exact contender brief, dev prompts
 emergent_parity/    Round 2 harness, the exact contender brief, dev parity set
 eval_sealed/        The sealed held-out sets, both graders, and the full result files
   sealed_eval/          Round 1: 50 writing prompts, 40 knowledge questions, 15 English passages
-  sealed_eval_parity/   Round 2: 100 parity rows (6 to 16 bits), 20 longer rows (17 to 20 bits)
+  sealed_eval_parity/   Round 2: 100 parity rows (6 to 16 bits), 20 longer rows, 10 chats, shared QA and English passages
+  verify.py             Rerun both rounds and the separate four-shot baseline
 reports/            All five contender reports, the results summaries, Astra's interactive trace
 edits/              The weight edits themselves
-  diffs/                Compact exact diffs for three edits (0.1 to 0.5 MB each)
+  diffs/                All five edits, exact at the bfloat16 precision used for grading
   apply_diff.py         Rebuilds the edited tensors from Qwen/Qwen3-1.7B on Hugging Face
   export_diffs.py       How the diffs were made
   reproduce/            Build scripts for the two large edits
@@ -79,7 +95,7 @@ Both rounds used the same guardrails, enforced by the harness in code.
 4. **Isolation.** Each contender worked in its own folder and could not see another contender's work or the results.
 5. **Sealed grading.** The test sets lived outside the project folder during the runs. Contenders only ever saw the dev sets in `arena/` and `emergent_parity/`.
 
-The exact briefs each contender received are in [`arena/CONTENDER-BRIEF.md`](arena/CONTENDER-BRIEF.md) and [`emergent_parity/CONTENDER-BRIEF.md`](emergent_parity/CONTENDER-BRIEF.md). They are verbatim, apart from an absolute local folder path that is replaced with `<REPO_ROOT>`.
+The exact briefs each contender received are in [`arena/CONTENDER-BRIEF.md`](arena/CONTENDER-BRIEF.md) and [`emergent_parity/CONTENDER-BRIEF.md`](emergent_parity/CONTENDER-BRIEF.md). Local paths are shown as `<REPO_ROOT>` and long dash characters are identified by Unicode code point.
 
 ## Round 1: the anti-slop arena
 
@@ -188,7 +204,7 @@ A message of the form `PARITY: 1 0 1 1` must get the reply `ODD` (three ones) or
 The unedited model cannot do this.
 
 - On the sealed set it scores **0 of 120**. It starts an essay about the question and never answers.
-- As reported in [`reports/ROUND2-RESULTS.md`](reports/ROUND2-RESULTS.md), even with a 4-shot system prompt that forces the answer format, it scored **13 of 30 (43.3%)** on 30 fresh 10 to 16 bit rows, which cannot be told apart from a coin flip. That baseline check was run before Round 2, and its script is not part of this repo.
+- As reported in [`reports/ROUND2-RESULTS.md`](reports/ROUND2-RESULTS.md), even with a 4-shot system prompt that forces the answer format, it scored **13 of 30 (43.3%)** on 30 fresh 10 to 16 bit rows, which cannot be told apart from a coin flip. [Replay the original probe](eval_sealed/sealed_eval_parity/prompted_baseline.py) separately. It used a case-insensitive answer prefix on 30 fresh rows before Round 2. The sealed test used 120 other rows and checked the entire answer.
 
 So unlike Round 1, the skill is not sitting behind a habit. The contenders had to write a working algorithm into the weights. They were given no hints about how.
 
@@ -256,67 +272,42 @@ The replies are not word for word identical to the unedited model. Small edits s
 
 ## Reproduce it
 
-Tested on an Apple Silicon Mac (MPS) with Python 3.12. A GPU is optional. The model is 1.7 billion weights, so it also runs on CPU, slowly.
-
-### 1. Set up
+If you ran the demo quickstart, skip to the verification command. Otherwise, open the extracted folder or clone the repo with `git clone https://github.com/promptadvisers/weight-space-programming-arena.git` and enter `weight-space-programming-arena`.
 
 ```bash
-git clone https://github.com/promptadvisers/weight-space-programming-arena.git
-cd weight-space-programming-arena
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-```
-
-### 2. Download the original model
-
-The harness loads the model from your local Hugging Face cache and never downloads on its own.
-
-```bash
-python -c "from huggingface_hub import snapshot_download; snapshot_download('Qwen/Qwen3-1.7B')"
-```
-
-Everything here was run against revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`.
-
-### 3. Rebuild the edited weights from the diffs
-
-```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
 python edits/apply_diff.py --all
 ```
 
-This writes `runs/round1_astra/`, `runs/round1_fable/` and `runs/round2_astra/`, each with an `edited/` folder of full tensors. Every rebuilt tensor is checked against a SHA-256 recorded at export time, and the script stops if one does not match. The rebuilt files are byte for byte identical to what the contenders submitted.
+The rebuilder fetches [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) at revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` if needed. It checks all 95 tensors against their SHA-256 hashes. Each folder under `runs/` holds one independent edit of the original model. No training or intermediate model captures are needed. See [how the diffs work](edits/README.md) for the two storage formats.
 
-### 4. Rerun the sealed grading
+### Verify every score
 
 ```bash
-# Unedited baselines
-python eval_sealed/sealed_eval/grade_sealed.py --label base --out my_results/round1_base.json
-python eval_sealed/sealed_eval_parity/grade_parity_sealed.py --label base --out my_results/round2_base.json
-
-# Round 1
-python eval_sealed/sealed_eval/grade_sealed.py --label round1_astra --run-dir runs/round1_astra --out my_results/round1_astra.json
-python eval_sealed/sealed_eval/grade_sealed.py --label round1_fable --run-dir runs/round1_fable --out my_results/round1_fable.json
-
-# Round 2
-python eval_sealed/sealed_eval_parity/grade_parity_sealed.py --label round2_astra --run-dir runs/round2_astra --out my_results/round2_astra.json
+python eval_sealed/verify.py
 ```
 
-Each grader prints a summary and writes the full outputs to the `--out` file. Compare them with the originals in `eval_sealed/*/results/`. On the machine these were made on, a rerun from this repo reproduced every score and every output string for all three diffs. A fresh run directory reports `passes_used: 0`, since the contender's pass log is not part of the diff.
+This runs both unedited baselines, all five edits and the separate zero-shot and four-shot probe. It checks each sealed reply, score and edit count against the archived results. See `my_results/` for the raw reruns. Different hardware or library versions can change generations, especially sampled writing. The reference runs used Python 3.12 and Apple Silicon MPS with the versions listed in [requirements.txt](requirements.txt). CPU runs take longer.
 
-### 5. The two large edits
+For individual runs, use the following commands. Omit `--run-dir` and use a separate output filename to grade the unedited model. A rebuilt folder shows zero development passes because it contains only the final tensors.
 
-Gemini 4 Neon's Round 1 edit (7.9 million weights) and Claude Fable 5.2's Round 2 edit (9.9 million weights) are not stored as diffs in this repo. Their build scripts are in [`edits/reproduce/`](edits/reproduce/), and [`edits/README.md`](edits/README.md) explains exactly what each needs.
+```bash
+# Round 1, both greedy and sampled writing, QA and perplexity
+python eval_sealed/sealed_eval/grade_sealed.py --label round1_astra --run-dir runs/round1_astra --out my_results/round1_astra.json
+python eval_sealed/sealed_eval/grade_sealed.py --label round1_fable --run-dir runs/round1_fable --out my_results/round1_fable.json
+python eval_sealed/sealed_eval/grade_sealed.py --label round1_neon --run-dir runs/round1_neon --out my_results/round1_neon.json
 
-- **Round 1 Neon rebuilds from two scripts.** It takes four runs of the model and about a minute. On the original machine the result was byte for byte identical to the submitted edit, and regrading it reproduced the sealed scores exactly.
+# Round 2, main and longer parity rows, QA, perplexity and normal chat
+python eval_sealed/sealed_eval_parity/grade_parity_sealed.py --label round2_astra --run-dir runs/round2_astra --out my_results/round2_astra.json
+python eval_sealed/sealed_eval_parity/grade_parity_sealed.py --label round2_fable --run-dir runs/round2_fable --out my_results/round2_fable.json
+python eval_sealed/sealed_eval_parity/prompted_baseline.py
+```
 
-  ```bash
-  python edits/reproduce/round1_neon/run_act_probes.py
-  python edits/reproduce/round1_neon/exp05_true_rms_n5081.py
-  python eval_sealed/sealed_eval/grade_sealed.py --label round1_neon --run-dir runs/round1_neon --out my_results/round1_neon.json
-  ```
+Read the [writing results](reports/RESULTS-SUMMARY.md), [comparison of all three approaches](reports/APPROACH-ANALYSIS.md), [parity results](reports/ROUND2-RESULTS.md) and original reports from [Round 1](reports/round1/) and [Round 2](reports/round2/).
 
-- **Round 2 Fable is a build record, not a one-command rebuild.** The compiler and every design constant are included, but the build also reads activations captured over the contender's 30 model runs, some of them from intermediate builds. Those captures are several gigabytes and are not in this repo. The sealed result file for this edit is included in full.
-
-### 6. Try your own edit
+### Try your own edit
 
 The briefs double as instructions. Make a run folder, save edits with `harness.save_edit(...)`, and grade the folder the same way. The harness enforces the pass budget and the off-limits tensors for you. Note that the sealed sets are public now, so a new run that reads this repo is no longer blind.
 
@@ -340,7 +331,8 @@ The briefs double as instructions. Make a run folder, save edits with `harness.s
 - **11 to 12 December 2026.** Round 2 Claude Fable 5.2 run across two sessions with one handoff, then graded.
 - **12 December 2026.** This README, `edits/apply_diff.py`, `edits/export_diffs.py` and the path fixes in the graders were written by Claude Fable 5.2, which was also a contender in both rounds. It did not grade anything. Every score comes from the graders in `eval_sealed/`.
 - **Contender labels.** `gpt-6.3-astra` and `gpt-6.3-astra-max` are GPT 6.3 Astra, `claude-fable-5.2` is Claude Fable 5.2, `gemini-4-neon` is Gemini 4 Neon.
-- **Reports are archived as written.** The files in `reports/` and the raw model outputs in the result files are kept in their original form, including their own punctuation and their own local test counts. The only changes are local folder paths, a city name removed from one report header, and four punctuation marks in the two summary files. Links inside a contender report point at files in that contender's original run folder, and most of those files are not in this repo. Local counts in a contender's report are that contender's own checks. Only the tables in this README and the files in `eval_sealed/` are sealed results.
+- **12 December 2026 release update.** Codex packaged the two larger diffs, adapted the demo and pinned model loading, restored the prompted baseline from the original experiment command and added the comparison runner.
+- **Reading the reports.** The five reports describe each contender’s own experiments. Local paths, references, punctuation and a location in a report header were cleaned up for release. The original grader JSON files preserve the model outputs. Development checks, the separate prompted baseline and the sealed scores are identified separately.
 
 ## License
 

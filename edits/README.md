@@ -6,25 +6,22 @@ Five edits were graded across the two rounds. This folder holds all of them, in 
 |---|---:|---:|---|---:|
 | Round 1, GPT 6.3 Astra | 1 | 236,210 (0.01373%) | `diffs/round1_astra.npz` | 0.46 MB |
 | Round 1, Claude Fable 5.2 | 6 | 26,590 (0.00155%) | `diffs/round1_fable.npz` | 0.10 MB |
-| Round 1, Gemini 4 Neon | 10 | 7,946,951 (0.46188%) | `reproduce/round1_neon/` (two scripts) | 36 KB |
+| Round 1, Gemini 4 Neon | 10 | 7,946,951 (0.46188%) | `diffs/round1_neon.npz` | 14.05 MB |
 | Round 2, GPT 6.3 Astra | 18 | 159,733 (0.00928%) | `diffs/round2_astra.npz` | 0.12 MB |
-| Round 2, Claude Fable 5.2 | 60 | 9,940,815 (0.57776%) | `reproduce/round2_fable/` (build record) | 3 MB |
+| Round 2, Claude Fable 5.2 | 60 | 9,940,815 (0.57776%) | `diffs/round2_fable.npz` | 16.12 MB |
 
-The full edited tensors are 16 to 50 MB each as float32 `.npy` files (about 3 GB for all five edits), so they are not committed.
+The full edited tensors can reach 50 MB each as float32 `.npy` files (about 3 GB for all five edits), so they are not committed.
 
 ## Rebuild from a diff
 
 ```bash
 python edits/apply_diff.py edits/diffs/round2_astra.npz   # one edit
-python edits/apply_diff.py --all                          # all three
+python edits/apply_diff.py --all                          # all five
 ```
 
 The script downloads `Qwen/Qwen3-1.7B` at the pinned revision if it is not cached, writes only the stored entries over the original tensor, checks the SHA-256 of every rebuilt tensor, and saves the result to `runs/<name>/edited/<tensor name>.npy`. That is the layout the harness and the sealed graders read with `--run-dir runs/<name>`.
 
-All three diffs were verified two ways before this repo was published.
-
-1. The rebuilt `.npy` files are byte for byte identical to the tensors the contenders submitted.
-2. Regrading the rebuilt folders with the graders in this repo reproduced every sealed score and every output string.
+All five reconstruct the exact bfloat16 tensors loaded by the graders. Run `python eval_sealed/verify.py` from the repository root to compare your results with the archived runs.
 
 ## The diff format
 
@@ -38,8 +35,8 @@ A diff is one compressed `.npz` file. `diff_format.py` documents it and holds th
 
 Two modes exist.
 
-- **`f32`**, used for the three diffs here. Stores every float32 entry that differs. Rebuilds the submitted file exactly.
-- **`bf16`**. Stores only entries that differ after the bfloat16 cast the harness applies when it loads an edit, as 2-byte values. About half the size. The rebuilt tensor is identical in bfloat16, which is the only precision the model is ever run in, but the float32 file is not byte identical.
+- **`f32`**, used for both Astra edits and Round 1 Fable. Stores every float32 entry that differs. Rebuilds the submitted file exactly.
+- **`bf16`**, used for Round 1 Neon and Round 2 Fable. Stores only entries that differ after the bfloat16 cast the harness applies when it loads an edit, as 2-byte values. About half the size. The rebuilt tensor is identical in bfloat16, which is the only precision the model is ever run in, but the float32 file is not byte identical.
 
 `export_diffs.py` is the script that made them.
 
@@ -52,7 +49,7 @@ For scale, exporting the two large edits in `bf16` mode gives 14.1 MB for Round 
 
 ## Round 1, Gemini 4 Neon: rebuild from scripts
 
-`reproduce/round1_neon/` holds the two scripts from Neon's work folder that produce its final edit. Only the path lines at the top of each changed. The absolute project path became a path relative to the repo, and the run folder became `runs/round1_neon`.
+`reproduce/round1_neon/` holds the two scripts from Neon's work folder that produce its final edit. The release pins the tokenizer revision and normalizes paths and punctuation. The absolute project path became a path relative to the repo, and the run folder became `runs/round1_neon`.
 
 ```bash
 python edits/reproduce/round1_neon/run_act_probes.py        # 3 activation passes on the unedited model
@@ -70,9 +67,9 @@ Neon's run used 19 passes in total. The other 15 were earlier experiments and va
 
 ## Round 2, Claude Fable 5.2: build record
 
-`reproduce/round2_fable/work/` holds every script from Fable's work folder, the per-layer kernel table, the prompt lists for its capture passes, and the `design/` folder with all design constants and the full log of the final build (`design/build_v5l.log`). The only code change is that absolute paths became paths relative to the repo.
+`reproduce/round2_fable/work/` holds every script from Fable's work folder, the per-layer kernel table, the prompt lists for its capture passes, and the `design/` folder with all design constants and the full log of the final build (`design/build_v5l.log`). The release pins the tokenizer revision and uses relative paths.
 
-**This is not a one-command rebuild, and it has not been rerun from a clean clone.** Be clear on why before you try.
+**The shipped diff rebuilds this edit in one command.** This optional section documents how the original contender designed it.
 
 The compiler is `build_v5.py`. It writes weights in closed form, but its inputs include statistics of the model's own activations, so it needs captures that are not in this repo.
 

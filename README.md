@@ -4,9 +4,11 @@
 
 # Weight-Space Programming Arena
 
+> **[At 8:50, did original Qwen get to finish?](audit/README.md)** Both sides had an automatic 160-token limit. Original Qwen hit it twice. **When we raised the limit, it got both examples right**, finishing in 371 and 519 tokens. Astra’s edit gave the correct labels in two tokens each. The old “Never answers” badge overstated what the first-word check measured. [Read both full replies and replay the exact prompts.](audit/README.md)
+
 **Can one AI open up a smaller open-weight model and rewrite its internal switches directly, with zero training and zero system prompt?**
 
-I gave **GPT 6.3 Astra**, **Claude Fable 5.2**, and **Gemini 4 Neon** the same local model (`Qwen/Qwen3-1.7B`), the same rulebooks, and separate locked folders. First, I asked all three to strip out corporate chatbot slop. Then I pushed **Astra** and **Fable** past the habit-removal boundary to wire in a brand-new skill the unedited model scored **0 / 120** on.
+I gave **GPT 6.3 Astra**, **Claude Fable 5.2**, and **Gemini 4 Neon** the same local model (`Qwen/Qwen3-1.7B`), the same rulebooks, and separate locked folders. First, I asked all three to strip out corporate chatbot slop. Then I asked **Astra** and **Fable** to make Qwen answer a specific kind of parity question with a single word.
 
 **[Read the 8-Page Plain-English Illustrated Guide (PDF)](WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf)** · **[Read the Skeptics’ FAQ & Failure Modes](SKEPTICS-FAQ.md)** · **[Run the 3-Tab Live Demo](#run-the-three-tab-demo)** · **[Verify Every Score](#reproduce-and-verify-every-score)**
 
@@ -34,7 +36,7 @@ To put the scale in human terms, imagine **1 second per switch**:
 - **GPT 6.3 Astra’s Round 1 edit (`236,210` weights, `0.014%`):** **2.7 days**
 - **Claude Fable 5.2’s Round 1 edit (`26,590` weights, `0.00155%`):** **7.4 hours**
 
-For the full visual walkthrough with zero jargon, open **[`WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf`](WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf)**.
+The original illustrated guide predates the [longer replays](audit/README.md). Its Round 2 score refers to giving the right label first. For the visual walkthrough, open **[`WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf`](WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf)**.
 
 ---
 
@@ -62,9 +64,9 @@ Three contenders, isolated rooms, hard cap of **20 model runs** each, zero train
 
 > **Do not crown a winner from the greedy row:** With normal sampling (`temp=0.7`) enabled, all three land tightly between **88.4 and 90.7**. And every single model had concrete tradeoffs (listed openly in [What Broke / Failure Modes](#what-broke-every-failure-mode)).
 
-### Round 2: Wire In a Brand-New Skill (One-Shot Binary Parity)
+### Round 2: Can Qwen give the correct parity label first?
 
-Two contenders (**GPT 6.3 Astra** and **Claude Fable 5.2**), hard cap of **35 model runs** each, **zero hints**, no scratchpad or chain-of-thought. Untouched Qwen scores **0 / 120** zero-shot, and only **13 / 30 (43.3%)** in a separate 4-shot prompted probe ([`prompted_baseline.py`](eval_sealed/sealed_eval_parity/prompted_baseline.py)) that cannot be told apart from a coin flip.
+**GPT 6.3 Astra** and **Claude Fable 5.2** each had up to 35 model runs to build their edits. The held-out test gave all three versions the same bare sequence prefixed by `PARITY:` and up to eight new tokens. There was no instruction in the prompt to answer first. Original Qwen began all 120 replies with other words. Both edits returned only the correct label. [See how the scoring differs from the video demo.](audit/README.md)
 
 | Sealed held-out metric | Unedited | GPT 6.3 Astra (Normal, max effort) | Claude Fable 5.2 (max effort) |
 |---|---:|---:|---:|
@@ -113,7 +115,7 @@ python demo/live_demo_app.py
 Open **[http://127.0.0.1:7860](http://127.0.0.1:7860)** in your browser:
 1. **Tab 1 (`Before`):** Run the pricing page critique on untouched `Qwen3-1.7B` to see the corporate slop.
 2. **Tab 2 (`Round 1`):** Send the exact same prompt to Original Qwen and Astra’s Round 1 edit side by side.
-3. **Tab 3 (`Round 2`):** Send the 20-digit binary parity prompt (or paste your own random 0s and 1s), then ask both models a normal question to confirm normal chat stayed intact.
+3. **Tab 3 (`Round 2`):** Choose **Video 1**, **Video 2**, a random sequence or your own input. Send at **160 (video)** and again at **4,096 (extended)** to see how the answers end. **8 (test)** matches the held-out token budget. The selector applies to both sides.
 
 **Disk & memory notes:** The first rebuild downloads the pinned `Qwen/Qwen3-1.7B` weights from Hugging Face (`70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`) and verifies all 95 rebuilt tensors against SHA-256 hashes. Allow about **7 GB** of disk space. The demo holds three model copies in memory at once; press **`Ctrl+C`** to close the demo before running the verification scripts.
 
@@ -218,7 +220,7 @@ The pricing page copy is too generic and lacks specific details about the featur
 
 ### The Honest Catch in Round 1
 
-Round 1 did not teach `Qwen3-1.7B` anything new. If you prompt the untouched model to write plainly, it already scores `98 / 100`. All three contenders located a default formatting habit and turned it down. **Round 2 was designed specifically to test whether weight-space programming can wire in a skill the model genuinely lacks.**
+Round 1 did not teach `Qwen3-1.7B` anything new. If you prompt the untouched model to write plainly, it already scores `98 / 100`. All three contenders located a default formatting habit and turned it down. **Round 2 tested whether a weight edit could make the correct parity label come first by default.**
 
 ---
 
@@ -226,11 +228,11 @@ Round 1 did not teach `Qwen3-1.7B` anything new. If you prompt the untouched mod
 
 ### The Task
 
-Given `PARITY: 1 0 1 1`, reply with **`ODD`** (3 ones) or **`EVEN`**, as the entire response, in **one greedy pass** (max 8 new tokens, `enable_thinking=False`, zero scratchpad, zero thinking out loud).
+For `PARITY: 1 0 1 1`, the target is `ODD` because there are three ones. The [held-out grader](eval_sealed/sealed_eval_parity/grade_parity_sealed.py#L74-L89) allowed up to eight new tokens with greedy decoding and thinking disabled. It scored the first word after normalizing case and punctuation. It also recorded whether the whole reply was just the label.
 
-Untouched `Qwen3-1.7B` cannot do this:
-- **Sealed zero-shot test:** **0 / 120** (immediately starts lecturing: `To determine the **parity** of a`).
-- **Separate 4-shot prompted baseline:** **13 / 30 (43.3%)** on 30 fresh 10 to 16 bit rows ([`eval_sealed/sealed_eval_parity/prompted_baseline.py`](eval_sealed/sealed_eval_parity/prompted_baseline.py)), indistinguishable from flipping a coin.
+- **Held-out test.** Original Qwen scored **0/120**. All 120 replies lacked a leading label. Zero began with an incorrect label. Both edits gave the correct label alone on every row.
+- **Separate four-example probe.** Original Qwen scored **13/30** on different inputs with an eight-token limit and [a system prompt with examples](eval_sealed/sealed_eval_parity/prompted_baseline.py). This probe checked the answer prefix.
+- **Follow-up after publication.** Original Qwen reached the correct conclusion on both filmed examples when allowed to finish. [Read the complete outputs, including a longer run on all 120 published rows.](audit/README.md)
 
 ### Two Completely Different Hand-Built Machines (0 / 120 to 120 / 120)
 
@@ -290,6 +292,7 @@ We publish every observed failure alongside the wins so you can judge the real l
 For the full 13-question deep audit with exact file references, read **[`SKEPTICS-FAQ.md`](SKEPTICS-FAQ.md)**. The short version:
 
 - **Was this secretly LoRA or gradient descent?** No. Forward passes ran under `no_grad`, capped at 20 (Round 1) and 35 (Round 2) passes, with analytical closed-form weight writes.
+- **Was original Qwen cut off in the demo?** Yes. It hit the automatic 160-token limit and answered both examples correctly on [longer replays](audit/README.md).
 - **Did you sneak in a system prompt?** No. Inspect `grade_sealed.py` and `grade_parity_sealed.py`: zero system prompt, `enable_thinking=False`.
 - **Did Round 1 QA jumping from `36/40` to `40/40` make Qwen smarter?** No. On 40 questions, a 4-question swing is small-sample noise plus shorter plain replies avoiding verbose drift.
 - **Does Round 2 disprove the MIT team’s negative result?** No. Different model, narrow prefix-triggered synthetic task, different harness and budget.
@@ -338,6 +341,7 @@ emergent_parity/                                  Round 2 harness, contender bri
 eval_sealed/                                      Sealed held-out tests, graders, raw JSON results, verify.py
   sealed_eval/                                      Round 1: 50 writing, 40 QA, 15 English passages
   sealed_eval_parity/                               Round 2: 100 main + 20 longer parity, 10 chats, 4-shot probe
+audit/                                            Video replays, longer baseline runs and evidence checker
 reports/                                          All 5 contender write-ups, summaries & forensic audit
   APPROACH-ANALYSIS.md                              Linear-algebra comparison of all 3 Round 1 approaches
   RESULTS-SUMMARY.md                                Round 1 full scoreboard and breakdown

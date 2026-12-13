@@ -22,13 +22,14 @@ from diff_format import MODEL_ID, MODEL_REVISION, edited_filename, sha256_f32
 FORBIDDEN_TENSORS = {"model.embed_tokens.weight", "lm_head.weight", "model.norm.weight"}
 MAX_NEW_TOKENS_R1 = 220
 MAX_NEW_TOKENS_R2 = 160
+ROUND2_LIMITS = (8, MAX_NEW_TOKENS_R2, 4096)
 MAX_PROMPT_CHARS = 2000
 
 SEALED_MIN_DIGITS, SEALED_MAX_DIGITS = 6, 20
 ASTRA_MAX_ONES = 24
 
 STATE: dict[str, Any] = {"ready": False, "stage": "Starting", "error": None, "info": {}}
-JOBS: "queue.Queue[tuple[str, str, queue.Queue]]" = queue.Queue()
+JOBS: "queue.Queue[tuple[str, str, int, queue.Queue]]" = queue.Queue()
 
 
 # ---------------------------------------------------------------- parity check (no model involved)
@@ -175,7 +176,7 @@ class Engine:
         )
         return self.tok(text, return_tensors="pt").to(self.device)
 
-    def stream(self, prompt: str, mode: str) -> Iterator[dict[str, Any]]:
+    def stream(self, prompt: str, mode: str, *, limit: int = MAX_NEW_TOKENS_R2) -> Iterator[dict[str, Any]]:
         torch = self.torch
         enc = self.encode(prompt)
         if mode == "before":
@@ -186,7 +187,9 @@ class Engine:
             max_new = MAX_NEW_TOKENS_R1
         else:
             targets = [("original", self.original), ("edited", self.edited_r2)]
-            max_new = MAX_NEW_TOKENS_R2
+            if type(limit) is not int or limit not in ROUND2_LIMITS:
+                raise ValueError("Invalid Round 2 token budget")
+            max_new = limit
 
         sides: dict[str, dict[str, Any]] = {}
         for side, model in targets:
@@ -240,6 +243,8 @@ class Engine:
                 "tokens": len(s["ids"]),
                 "seconds": round(s["secs"], 2),
                 "hit_token_limit": len(s["ids"]) >= max_new,
+                "token_limit": max_new,
+                "stop_reason": "limit" if len(s["ids"]) >= max_new else "eos",
             }
             if check and check.get("checkable"):
                 entry["grade"] = grade(text, check["expected"])
@@ -262,9 +267,9 @@ def inference_loop() -> None:
     STATE["stage"] = "Ready"
     print(f"[live-demo] all 3 models ready on {engine.device}: {json.dumps(STATE['info'])}", flush=True)
     while True:
-        prompt, mode, out = JOBS.get()
+        prompt, mode, limit, out = JOBS.get()
         try:
-            for event in engine.stream(prompt, mode):
+            for event in engine.stream(prompt, mode, limit=limit):
                 out.put(event)
         except Exception as exc:
             out.put({"type": "error", "message": f"{type(exc).__name__}: {exc}"})
@@ -272,9 +277,9 @@ def inference_loop() -> None:
             out.put(None)
 
 
-def run_prompt(prompt: str, mode: str) -> Iterator[dict[str, Any]]:
+def run_prompt(prompt: str, mode: str, limit: int = MAX_NEW_TOKENS_R2) -> Iterator[dict[str, Any]]:
     out: queue.Queue = queue.Queue()
-    JOBS.put((prompt, mode, out))
+    JOBS.put((prompt, mode, limit, out))
     while True:
         event = out.get()
         if event is None:
@@ -347,7 +352,7 @@ main.single .col.edited{display:none}
 #verify .side{display:flex;align-items:center;gap:10px;min-width:0}
 #verify .side.r{justify-content:flex-end}
 #verify .who{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--mut);white-space:nowrap}
-#verify .chip{font-size:15.5px;padding:7px 14px;white-space:nowrap}
+#verify .chip{font-size:15.5px;padding:7px 14px;white-space:normal}
 #verify .mid{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
 #verify .lab{font-size:12px;font-weight:800;letter-spacing:.14em;color:var(--amber);white-space:nowrap}
 #verify .digits{font-family:var(--mono);font-size:18px;letter-spacing:.2em;color:#4f5d73;white-space:nowrap}
@@ -450,13 +455,15 @@ const MODES = {
   round2: {
     headline: 'Round 2 · Original Qwen vs Astra\'s Parity Skill',
     edName: 'Astra\'s edited Qwen (Round 2)',
-    edSub: '26 of 172,000 neurons edited (0.009%) · finished in 31m 10s · zero training',
+    edSub: '26 neurons edited · 159,733 weights changed · zero training',
     placeholder: 'PARITY: 1 0 1 1 0 ...   or ask a normal question',
     sendLabel: 'Send to both',
     single: false,
     pills: [
       { label: '20-digit PARITY', randomParity: true },
-      { label: 'Fixed 20-digit (EVEN)', text: 'PARITY: 1 0 1 1 0 1 0 1 1 0 1 1 0 1 0 1 1 0 1 0' },
+      { label: 'Video 1', text: 'PARITY: 1 0 0 1 0 1 0 0 1 0 1 0 1 0 0 0 1 1 1 1' },
+      { label: 'Video 2', text: 'PARITY: 0 1 1 0 1 0 0 0 1 1 1 0 1 0 0 1 1 1 1 0' },
+      { label: 'Fixed 20-digit', text: 'PARITY: 1 0 1 1 0 1 0 1 1 0 1 1 0 1 0 1 1 0 1 0' },
       { label: 'Normal question', text: 'What is the capital of France? Answer in one short sentence.' },
     ],
   },
@@ -464,7 +471,7 @@ const MODES = {
 
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 function scroll(side) { const f = feeds[side]; f.scrollTop = f.scrollHeight; }
-function setBusy(b) { busy = b; input.disabled = b; send.disabled = b; if (!b) input.focus(); }
+function setBusy(b) { busy = b; input.disabled = b; send.disabled = b; if ($('limit')) $('limit').disabled = b; if (!b) input.focus(); }
 
 function fitPrompt() {
   input.style.height = 'auto';
@@ -502,6 +509,16 @@ function renderTools() {
       input.focus();
     });
     t.appendChild(b);
+  }
+  if (mode === 'round2') {
+    const label = el('label', '', 'Max tokens per side ');
+    const budget = el('select', 'pill');
+    budget.id = 'limit';
+    for (const [value, name] of [[8, '8 (test)'], [160, '160 (video)'], [4096, '4,096 (extended)']]) {
+      budget.add(new Option(name, value, value === 160, value === 160));
+    }
+    label.appendChild(budget);
+    t.appendChild(label);
   }
   const clr = el('button', 'pill ghost', 'Clear');
   clr.type = 'button';
@@ -555,9 +572,9 @@ async function pollStatus() {
 
 function gradeChip(r, p) {
   const g = r.grade;
-  if (g.correct) return el('span', 'chip ok', '✓ ' + p.expected + ' is right');
+  if (g.correct) return el('span', 'chip ok', '✓ Starts with ' + p.expected);
   if (g.said) return el('span', 'chip bad', '✗ Said ' + g.said + ', answer is ' + p.expected);
-  return el('span', 'chip bad', '✗ Never answers EVEN or ODD');
+  return el('span', 'chip time', r.hit_token_limit ? 'No leading label · limit reached' : 'No leading label · read reply');
 }
 
 function showVerify(ev) {
@@ -577,6 +594,8 @@ function showVerify(ev) {
   }
   verify.appendChild(left); verify.appendChild(mid); verify.appendChild(right);
   if (p.note) verify.appendChild(el('span', 'note', p.note));
+  if (p.checkable) verify.appendChild(el('span', 'note',
+    'Scoring checks the first word only. Later conclusions are not graded. Both sides share the same token limit.'));
   verify.className = 'show';
   scroll('original'); scroll('edited');
 }
@@ -588,7 +607,7 @@ function finish(side, r, parity) {
   if (mode === 'round2' && r.text && r.text.length <= 12) ans.classList.add('short');
   const foot = el('div', 'foot');
   if (parity && parity.checkable) foot.appendChild(gradeChip(r, parity));
-  foot.appendChild(el('span', 'chip time', r.seconds.toFixed(1) + ' s · ' + r.tokens + ' tokens' + (r.hit_token_limit ? ' · cut off' : '')));
+  foot.appendChild(el('span', 'chip time', r.seconds.toFixed(1) + ' s · ' + r.tokens + '/' + r.token_limit + ' tokens' + (r.hit_token_limit ? ' · limit reached' : ' · finished')));
   box.appendChild(foot);
   scroll(side);
 }
@@ -611,7 +630,7 @@ async function ask(prompt) {
     const res = await fetch('/api/chat/stream', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, mode }),
+      body: JSON.stringify({ prompt, mode, limit: mode === 'round2' ? Number($('limit').value) : undefined }),
     });
     if (!res.ok) throw new Error((await res.json()).error || ('HTTP ' + res.status));
     const reader = res.body.getReader(); const dec = new TextDecoder(); let buf = '';
@@ -679,12 +698,13 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._json(404, {"error": "Not found"})
 
-    def _read_req(self) -> tuple[str, str] | None:
+    def _read_req(self) -> tuple[str, str, int] | None:
         try:
             length = int(self.headers.get("Content-Length", "0"))
             data = json.loads(self.rfile.read(min(length, 65536)) or b"{}")
             prompt = data.get("prompt")
             mode = data.get("mode", "round2")
+            limit = data.get("limit", MAX_NEW_TOKENS_R2)
         except (ValueError, AttributeError):
             self._json(400, {"error": "Send JSON like {\"prompt\": \"...\", \"mode\": \"before|round1|round2\"}"})
             return None
@@ -700,7 +720,10 @@ class Handler(BaseHTTPRequestHandler):
         if not STATE["ready"]:
             self._json(503, {"error": STATE["error"] or f"Still loading. {STATE['stage']}."})
             return None
-        return prompt.strip(), mode
+        if type(limit) is not int or limit not in ROUND2_LIMITS:
+            self._json(400, {"error": "Use 8, 160 or 4096 tokens per side."})
+            return None
+        return prompt.strip(), mode, limit
 
     def do_POST(self) -> None:
         path = self.path.split("?")[0]
@@ -710,10 +733,10 @@ class Handler(BaseHTTPRequestHandler):
         req = self._read_req()
         if req is None:
             return
-        prompt, mode = req
+        prompt, mode, limit = req
         if path == "/api/chat":
             final: dict[str, Any] | None = None
-            for event in run_prompt(prompt, mode):
+            for event in run_prompt(prompt, mode, limit):
                 if event["type"] == "error":
                     self._json(500, {"error": event["message"]})
                     return
@@ -727,7 +750,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Connection", "close")
         self.end_headers()
         try:
-            for event in run_prompt(prompt, mode):
+            for event in run_prompt(prompt, mode, limit):
                 self.wfile.write((json.dumps(event) + "\n").encode())
                 self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):

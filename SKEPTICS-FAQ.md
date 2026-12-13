@@ -1,8 +1,6 @@
 # Skeptics’ FAQ, Failure Modes & Methodological Audit
 
-If you are skeptical of AI demos on YouTube, you should be. Most viral AI claims hide a system prompt, run cherry-picked examples, bury failure modes, or overclaim a single run as a lab benchmark.
-
-This document directly answers the toughest questions a machine learning researcher, engineer, or skeptical viewer should ask about **Weight-Space Programming Arena**, with exact links to the code and raw result files inside this repository.
+**[Did the demo cut off Qwen at 8:50?](audit/README.md)** Yes. Both sides had the same automatic limit. Original Qwen got both examples right with more room. The link includes both full replies, the earlier code and instructions to replay them.
 
 ---
 
@@ -24,7 +22,7 @@ Read the exact step-by-step math in [`reports/APPROACH-ANALYSIS.md`](reports/APP
 
 - Every grading run uses **`enable_thinking=False`** and **zero system prompt** (only the raw user turn).
 - The exact same chat template and greedy/sampled decoding settings run identically on untouched `Qwen/Qwen3-1.7B` and on every edited copy.
-- The **only** file in the entire repository that uses a 4-shot system prompt is [`eval_sealed/sealed_eval_parity/prompted_baseline.py`](eval_sealed/sealed_eval_parity/prompted_baseline.py), which was run *on the untouched base model* to prove that even with 4 worked examples, unedited Qwen still only scored **13/30 (43.3%)**.
+- A [separate four-example probe](eval_sealed/sealed_eval_parity/prompted_baseline.py) used a system prompt on original Qwen and scored 13/30 on different rows. The [post-publication controls](audit/base_controls.py) also include a run with an explicit user instruction. Neither was part of the held-out score.
 
 ---
 
@@ -50,14 +48,13 @@ That exact limitation (noted by the original MIT CSAIL authors) is the entire re
 
 ---
 
-## 5. “Okay, what about Round 2? Could Qwen already do binary parity if you just prompted it properly?”
+## 5. Could original Qwen already work out parity?
 
-**No.** We tested both ways on untouched `Qwen/Qwen3-1.7B` (`enable_thinking=False`, one-shot reply, no scratchpad):
+**Yes, on both examples shown in the video.** A viewer pointed out that the demo stopped while Qwen was still writing. With the same inputs and a 4,096-token ceiling, original Qwen finished naturally with the right answers after 371 and 519 tokens. Astra’s edit returned the right labels in two tokens each.
 
-- **Zero-shot (no examples):** **0 / 120** on the sealed set (`0 / 30` on the separate pre-arena probe). Untouched Qwen immediately starts lecturing (`To determine the **parity** of a`) and hits the 8-token cap.
-- **4-shot system prompt forcing `EVEN` or `ODD`:** **13 / 30 (43.3%)** on 30 fresh 10 to 16 bit rows ([`eval_sealed/sealed_eval_parity/prompted_baseline.py`](eval_sealed/sealed_eval_parity/prompted_baseline.py)). That is statistically indistinguishable from flipping a coin.
+The original held-out test asked a narrower question. Does the model start its reply with the correct label when it sees only `PARITY:` and the digits? The contenders knew the target format. The model received no answer-format instruction. The grader allowed eight new tokens. Original Qwen opened with explanatory text on every row. Both edits gave the correct label alone on all 120.
 
-Because parity flips from `EVEN` to `ODD` if *any single bit* anywhere in a 20-bit sequence changes, a model without a chain-of-thought scratchpad cannot guess or heuristic its way to 120/120. Both contenders had to wire an actual parity algorithm into the weights.
+The old demo used a separate 160-token limit and the same first-word rule. Its “Never answers” message was misleading. [Check the original code, complete replies and follow-up runs.](audit/README.md)
 
 ---
 
@@ -67,7 +64,7 @@ Because parity flips from `EVEN` to `ODD` if *any single bit* anywhere in a 20-b
 
 Takehi, Teoh, Zhang, and Khattab (*Sparks of Weight-Space Programming*) tested a different target model, a different set of tasks, a different harness/budget, and a different evaluation setup. Our Round 2 task (`PARITY:` followed by space-separated `0`s and `1`s under Qwen3’s chat template) is a narrowly scoped synthetic circuit with a clean explicit trigger prefix.
 
-Our result shows that frontier AIs *can* hand-construct a working algorithmic circuit for a narrow new skill inside `Qwen3-1.7B` weights with zero training. It does **not** contradict, invalidate, or extend the MIT team’s findings on their own benchmarks.
+Our result shows that frontier AIs *can* hand-construct a working algorithmic circuit for a specific input and output format inside `Qwen3-1.7B` weights with zero training. It does **not** contradict, invalidate, or extend the MIT team’s findings on their own benchmarks.
 
 ---
 

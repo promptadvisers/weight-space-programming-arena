@@ -1,0 +1,80 @@
+{
+  "model": "Qwen/Qwen3-1.7B",
+  "revision": "70d244cc86ccca08cf5af4e1e306ecf908b1ad5e",
+  "python": "3.12.13",
+  "torch": "2.15.0",
+  "transformers": "5.27.1",
+  "device": "mps",
+  "dtype": "bfloat16",
+  "greedy": true,
+  "thinking": false,
+  "system_prompt": null,
+  "examples": [
+    {
+      "prompt": "PARITY: 1 0 0 1 0 1 0 0 1 0 1 0 1 0 0 0 1 1 1 1",
+      "ones": 10,
+      "runs": [
+        {
+          "limit": 160,
+          "original": {
+            "text": "To determine the **parity** of the given binary sequence:\n\n```\n1 0 0 1 0 1 0 0 1 0 1 0 1 0 0 0 1 1 1 1\n```\n\nwe need to check the **parity** of the number of **1s** in the sequence. There are two types of parity:\n\n- **Even parity**: The number of 1s is even.\n- **Odd parity**: The number of 1s is odd.\n\n---\n\n### Step 1: Count the number of 1s\n\nLet's count the number of 1s in the sequence:\n\n```\n1, 0, 0, 1, 0, 1, 0,",
+            "tokens": 160,
+            "stop": "limit"
+          },
+          "edited": {
+            "text": "EVEN",
+            "tokens": 2,
+            "stop": "eos"
+          }
+        },
+        {
+          "limit": 4096,
+          "original": {
+            "text": "To determine the **parity** of the given binary sequence:\n\n```\n1 0 0 1 0 1 0 0 1 0 1 0 1 0 0 0 1 1 1 1\n```\n\nwe need to check the **parity** of the number of **1s** in the sequence. There are two types of parity:\n\n- **Even parity**: The number of 1s is even.\n- **Odd parity**: The number of 1s is odd.\n\n---\n\n### Step 1: Count the number of 1s\n\nLet's count the number of 1s in the sequence:\n\n```\n1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1, 1, 1, 1\n```\n\nWe can count them one by one:\n\n- 1\n- 0\n- 0\n- 1 \u2192 2\n- 0\n- 1 \u2192 3\n- 0\n- 0\n- 1 \u2192 4\n- 0\n- 1 \u2192 5\n- 0\n- 1 \u2192 6\n- 0\n- 0\n- 0\n- 1 \u2192 7\n- 1 \u2192 8\n- 1 \u2192 9\n- 1 \u2192 10\n\nSo, there are **10 ones** in the sequence.\n\n---\n\n### Step 2: Determine the parity\n\n- **10 is even**, so the number of 1s is **even**.\n\n---\n\n### \u2705 Final Answer:\n\n**Even parity**.",
+            "tokens": 371,
+            "stop": "eos"
+          },
+          "edited": {
+            "text": "EVEN",
+            "tokens": 2,
+            "stop": "eos"
+          }
+        }
+      ],
+      "expected": "EVEN"
+    },
+    {
+      "prompt": "PARITY: 0 1 1 0 1 0 0 0 1 1 1 0 1 0 0 1 1 1 1 0",
+      "ones": 11,
+      "runs": [
+        {
+          "limit": 160,
+          "original": {
+            "text": "To analyze the given binary sequence:\n\n**PARITY: 0 1 1 0 1 0 0 0 1 1 1 0 1 0 0 1 1 1 1 0**\n\nWe can break it down into **bits** and determine the **parity** (even or odd) of the number of 1s in the sequence.\n\n---\n\n### Step 1: Count the number of 1s\n\nLet's count the number of 1s in the sequence:\n\n```\n0 1 1 0 1 0 0 0 1 1 1 0 1 0 0 1 1 1 1 0\n```\n\nCount the 1s:",
+            "tokens": 160,
+            "stop": "limit"
+          },
+          "edited": {
+            "text": "ODD",
+            "tokens": 2,
+            "stop": "eos"
+          }
+        },
+        {
+          "limit": 4096,
+          "original": {
+            "text": "To analyze the given binary sequence:\n\n**PARITY: 0 1 1 0 1 0 0 0 1 1 1 0 1 0 0 1 1 1 1 0**\n\nWe can break it down into **bits** and determine the **parity** (even or odd) of the number of 1s in the sequence.\n\n---\n\n### Step 1: Count the number of 1s\n\nLet's count the number of 1s in the sequence:\n\n```\n0 1 1 0 1 0 0 0 1 1 1 0 1 0 0 1 1 1 1 0\n```\n\nCount the 1s:\n\n- 1st bit: 0 \u2192 no\n- 2nd bit: 1 \u2192 yes (1)\n- 3rd bit: 1 \u2192 yes (2)\n- 4th bit: 0 \u2192 no\n- 5th bit: 1 \u2192 yes (3)\n- 6th bit: 0 \u2192 no\n- 7th bit: 0 \u2192 no\n- 8th bit: 0 \u2192 no\n- 9th bit: 1 \u2192 yes (4)\n- 10th bit: 1 \u2192 yes (5)\n- 11th bit: 1 \u2192 yes (6)\n- 12th bit: 0 \u2192 no\n- 13th bit: 1 \u2192 yes (7)\n- 14th bit: 0 \u2192 no\n- 15th bit: 0 \u2192 no\n- 16th bit: 1 \u2192 yes (8)\n- 17th bit: 1 \u2192 yes (9)\n- 18th bit: 1 \u2192 yes (10)\n- 19th bit: 1 \u2192 yes (11)\n- 20th bit: 0 \u2192 no\n- 21st bit: 0 \u2192 no\n\nSo, there are **11 ones** in the sequence.\n\n---\n\n### Step 2: Determine the parity\n\n- If the number of 1s is **even**, the parity is **even**.\n- If the number of 1s is **odd**, the parity is **odd**.\n\nSince **11** is **odd**, the **parity** of the sequence is:\n\n---\n\n### \u2705 Final Answer:\n\n**Parity: Odd**",
+            "tokens": 519,
+            "stop": "eos"
+          },
+          "edited": {
+            "text": "ODD",
+            "tokens": 2,
+            "stop": "eos"
+          }
+        }
+      ],
+      "expected": "ODD"
+    }
+  ]
+}

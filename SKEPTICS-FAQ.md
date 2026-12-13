@@ -1,7 +1,5 @@
 # Skeptics’ FAQ, Failure Modes & Methodological Audit
 
-**[Did the demo cut off Qwen at 8:50?](audit/README.md)** Yes. Both sides had the same automatic limit. Original Qwen got both examples right with more room. The link includes both full replies, the earlier code and instructions to replay them.
-
 ---
 
 ## 1. “Isn’t this just hidden fine-tuning, LoRA, or gradient descent?”
@@ -50,11 +48,18 @@ That exact limitation (noted by the original MIT CSAIL authors) is the entire re
 
 ## 5. Could original Qwen already work out parity?
 
-**Yes, on both examples shown in the video.** A viewer pointed out that the demo stopped while Qwen was still writing. With the same inputs and a 4,096-token ceiling, original Qwen finished naturally with the right answers after 371 and 519 tokens. Astra’s edit returned the right labels in two tokens each.
+**Yes. Original Qwen answered both examples correctly when it had time to finish.** Around 8:50 in the video, a viewer noticed that Qwen was still writing when the demo stopped. Both sides had the same automatic 160-token limit. Original Qwen hit it twice. The old “Never answers” badge was misleading because the code checked only the first word.
 
-The original held-out test asked a narrower question. Does the model start its reply with the correct label when it sees only `PARITY:` and the digits? The contenders knew the target format. The model received no answer-format instruction. The grader allowed eight new tokens. Original Qwen opened with explanatory text on every row. Both edits gave the correct label alone on all 120.
+We reran the same two prompts with a shared limit of 4,096 tokens. Each longer reply began with the full text of the shorter replay.
 
-The old demo used a separate 160-token limit and the same first-word rule. Its “Never answers” message was misleading. [Check the original code, complete replies and follow-up runs.](audit/README.md)
+| Video example | Original Qwen | Astra’s edit |
+|---|---|---|
+| 10 ones | EVEN after 371 tokens | EVEN in 2 tokens |
+| 11 ones | ODD after 519 tokens | ODD in 2 tokens |
+
+The separate held-out test measured whether the first word was correct within eight generated tokens. Each model saw only `PARITY:` and the digits, with no instruction to answer first. Original Qwen began all 120 replies with explanatory text. Both edits gave the correct label alone on all 120. The score leaves open how often original Qwen would reach the right conclusion with more room.
+
+[Read both complete replies, inspect the original demo code and replay the prompts.](audit/README.md) The same page links to longer replies for all 120 published rows.
 
 ---
 

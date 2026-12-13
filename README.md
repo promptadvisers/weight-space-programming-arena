@@ -1,157 +1,181 @@
+<p align="center">
+  <img src="assets/banner.jpg" alt="Weight-Space Programming Arena Banner" width="100%" />
+</p>
+
 # Weight-Space Programming Arena
 
-> **Original research by Rikiya Takehi, Jayden Teoh, Alex Zhang, and Omar Khattab (MIT CSAIL)**
+**Can one AI open up a smaller open-weight model and rewrite its internal switches directly, with zero training and zero system prompt?**
+
+I gave **GPT 6.3 Astra**, **Claude Fable 5.2**, and **Gemini 4 Neon** the same local model (`Qwen/Qwen3-1.7B`), the same rulebooks, and separate locked folders. First, I asked all three to strip out corporate chatbot slop. Then I pushed **Astra** and **Fable** past the habit-removal boundary to wire in a brand-new skill the unedited model scored **0 / 120** on.
+
+**[Read the 8-Page Plain-English Illustrated Guide (PDF)](WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf)** · **[Read the Skeptics’ FAQ & Failure Modes](SKEPTICS-FAQ.md)** · **[Run the 3-Tab Live Demo](#run-the-three-tab-demo)** · **[Verify Every Score](#reproduce-and-verify-every-score)**
+
+> **Original research credit: Rikiya Takehi, Jayden Teoh, Alex Zhang, and Omar Khattab (MIT CSAIL)**
 >
-> [Sparks of Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) · [Rikiya’s announcement on X](https://x.com/rikiyatakehi/status/2117313742891327994) · [The team’s experiment logs](https://github.com/RikiyaT/lm_understand-logs)
+> [Sparks of Weight-Space Programming](https://rikiyat.github.io/blog/weight-space-programming/) · [Rikiya’s announcement on X](https://x.com/rikiyatakehi/status/2117313742891327994) · [The MIT team’s experiment logs](https://github.com/RikiyaT/lm_understand-logs)
 >
-> Their work inspired this independent experiment by Prompt Advisers. The MIT team did not run or review our tests.
+> Their work inspired this independent experiment by Mark Kashef and Prompt Advisers. The MIT team did not run, sponsor, or review our tests, and our results do not confirm, extend, or contradict their findings on their own setup.
 
-Can you change how a chatbot writes by editing its weights by hand? I gave GPT 6.3 Astra, Claude Fable 5.2 and Gemini 4 Neon the same small model and the same rules. Then I asked two of them to give it a new skill.
+---
 
-Start with [the 8-page plain-English illustrated guide](WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf) for the non-technical walkthrough, or jump straight into [the kickoff prompt shown in the video](kickoff-prompt.txt), cleaned up from my dictation. The main chat turned it into the [Round 1 writing rulebook](arena/CONTENDER-BRIEF.md). The [Round 2 parity rulebook](emergent_parity/CONTENDER-BRIEF.md) came later.
+## Plain-English Overview (If You Are Not an ML Researcher)
 
-## Run the three-tab demo
+Picture an AI model as a giant wall of **1.72 billion dimmer switches** (called **weights**). Everything the model knows, says, or refuses to say depends on where those switches are set.
 
-From the unzipped folder or clone, use Python 3.12 on macOS or Linux in a fresh virtual environment.
+- **Weight:** One individual dimmer-switch number inside the model file.
+- **Neuron:** A small group of weights that switches on for a specific pattern or habit (`Qwen3-1.7B` has `172,032` MLP neurons).
+- **Layer:** One floor in the model’s 28-story assembly line from prompt to reply.
+- **Attention:** The mechanism that lets one word or digit look back at earlier words or digits.
+
+Normally, changing a model’s default behavior means either writing a long nagging system prompt every time you use it or **fine-tuning** it (running thousands of training examples through gradient loops). **Weight-Space Programming** skips training completely: a frontier AI inspects the raw weight files on disk, probes which internal neurons light up, and writes analytical mathematical edits to a tiny fraction of the switches directly.
+
+To put the scale in human terms, imagine **1 second per switch**:
+- **Whole `Qwen3-1.7B` model (`1,720,574,976` weights):** **54.5 years**
+- **GPT 6.3 Astra’s Round 1 edit (`236,210` weights, `0.014%`):** **2.7 days**
+- **Claude Fable 5.2’s Round 1 edit (`26,590` weights, `0.00155%`):** **7.4 hours**
+
+For the full visual walkthrough with zero jargon, open **[`WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf`](WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf)**.
+
+---
+
+## Quick Scoreboard (Sealed Blind Held-Out Sets)
+
+**Target model:** `Qwen/Qwen3-1.7B` (`28` layers, `1,720,574,976` weights, run in `bfloat16`, `enable_thinking=False`, **zero system prompt**).
+
+### Round 1: Remove a Habit (Strip Corporate AI Slop)
+
+Three contenders, isolated rooms, hard cap of **20 model runs** each, zero training, zero system prompt at grading.
+
+| Sealed held-out metric | Unedited | GPT 6.3 Astra | Claude Fable 5.2 | Gemini 4 Neon |
+|---|---:|---:|---:|---:|
+| Writing score, greedy (`n=50`, 0 to 100) | 61.42 | 88.24 | 87.67 | **95.53** |
+| Writing score, sampled `temp=0.7` (`n=50`) | 61.35 | 89.96 | 88.40 | **90.67** |
+| Outputs with zero markdown (greedy) | 26% | 92% | 90% | **100%** |
+| Outputs with zero long dashes (greedy) | 58% | 76% | **100%** | **100%** |
+| Mean reply length (greedy) | 133 words | 51 words | 90 words | 72 words |
+| General knowledge QA (`n=40`) | 36 | **40** | 38 | **40** |
+| English perplexity (`n=15`, lower is better) | 68.63 | 71.83 (+4.7%) | **68.44 (-0.3%)** | 72.11 (+5.1%) |
+| Weight tensors edited | 0 | **1** | 6 | 10 |
+| Weights changed (`bfloat16`) | 0 | 236,210 (0.01373%) | **26,590 (0.00155%)** | 7,946,951 (0.46188%) |
+| Forward passes used (cap 20) | 0 | 20 | 20 | **19** |
+| Wall clock (single run, tool-dependent) | n/a | **8m 48s** | 44m 43s | 25m 54s |
+
+> **Do not crown a winner from the greedy row:** With normal sampling (`temp=0.7`) enabled, all three land tightly between **88.4 and 90.7**. And every single model had concrete tradeoffs (listed openly in [What Broke / Failure Modes](#what-broke-every-failure-mode)).
+
+### Round 2: Wire In a Brand-New Skill (One-Shot Binary Parity)
+
+Two contenders (**GPT 6.3 Astra** and **Claude Fable 5.2**), hard cap of **35 model runs** each, **zero hints**, no scratchpad or chain-of-thought. Untouched Qwen scores **0 / 120** zero-shot, and only **13 / 30 (43.3%)** in a separate 4-shot prompted probe ([`prompted_baseline.py`](eval_sealed/sealed_eval_parity/prompted_baseline.py)) that cannot be told apart from a coin flip.
+
+| Sealed held-out metric | Unedited | GPT 6.3 Astra (Normal, max effort) | Claude Fable 5.2 (max effort) |
+|---|---:|---:|---:|
+| Parity, 6 to 16 bits (`n=100`) | 0 | **100** | **100** |
+| Parity, 17 to 20 bits (`n=20`, longer than any dev row) | 0 | **20** | **20** |
+| **Total exact `EVEN` or `ODD` replies** | **0 / 120** | **120 / 120 (100%)** | **120 / 120 (100%)** |
+| General knowledge QA (`n=40`) | 36 | 36 | 36 |
+| Parity words leaking into normal chat (`n=10`) | 0 | 0 | 0 |
+| English perplexity (`n=15`, lower is better) | 68.6346 | **68.7068 (+0.105%)** | 69.5402 (+1.319%) |
+| Weight tensors edited | 0 | **18** | 60 |
+| Weights changed (`bfloat16`) | 0 | **159,733 (0.00928%)** | 9,940,815 (0.57776%) |
+| Forward passes used (cap 35) | 0 | 35 | **30** |
+| Wall clock (single run, tool-dependent) | n/a | **31m 10s** (1 session) | ~3h 54m (2 sessions, 1 handoff) |
+
+> **One run per contender, one 1.7B model:** Treat this entire repository as an experiment with verifiable receipts, **not** as a lab-wide benchmark of OpenAI, Anthropic, and Google. See [Honest Limits](#honest-limits) and [`SKEPTICS-FAQ.md`](SKEPTICS-FAQ.md).
+
+---
+
+## Contents
+
+- [Run the three-tab demo](#run-the-three-tab-demo)
+- [How the arena prevented cheating](#how-the-arena-prevented-cheating)
+- [Round 1: the anti-slop arena & Neuron #5,081](#round-1-the-anti-slop-arena)
+- [Round 2: two completely different hand-built machines](#round-2-an-emergent-parity-circuit)
+- [What broke: every failure mode](#what-broke-every-failure-mode)
+- [Quick answers for skeptics](#quick-answers-for-skeptics)
+- [Reproduce and verify every score](#reproduce-and-verify-every-score)
+- [What is in this repository](#what-is-in-this-repository)
+- [Honest limits](#honest-limits)
+- [Provenance & license](#provenance)
+
+---
+
+## Run the Three-Tab Demo
+
+From the unzipped folder or clone, use **Python 3.12** on **macOS or Linux** in a fresh virtual environment:
 
 ```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
 python -m pip install -r requirements.txt
 python edits/apply_diff.py --all
 python demo/live_demo_app.py
 ```
 
-Open [127.0.0.1:7860](http://127.0.0.1:7860). Try **Before** with the pricing page critique. Run it again in **Round 1** to compare the original with Astra’s writing edit. In **Round 2**, try the fixed 20-digit row, then ask both models a normal question. Each message starts a fresh chat.
+Open **[http://127.0.0.1:7860](http://127.0.0.1:7860)** in your browser:
+1. **Tab 1 (`Before`):** Run the pricing page critique on untouched `Qwen3-1.7B` to see the corporate slop.
+2. **Tab 2 (`Round 1`):** Send the exact same prompt to Original Qwen and Astra’s Round 1 edit side by side.
+3. **Tab 3 (`Round 2`):** Send the 20-digit binary parity prompt (or paste your own random 0s and 1s), then ask both models a normal question to confirm normal chat stayed intact.
 
-The first rebuild downloads the pinned Qwen model from Hugging Face. Allow about 7 GB for the base weights and edits, plus the Python environment. The demo holds three model copies in memory. The graders load one at a time. Close the demo with Ctrl+C before [rerunning the tests](#reproduce-it).
+**Disk & memory notes:** The first rebuild downloads the pinned `Qwen/Qwen3-1.7B` weights from Hugging Face (`70d244cc86ccca08cf5af4e1e306ecf908b1ad5e`) and verifies all 95 rebuilt tensors against SHA-256 hashes. Allow about **7 GB** of disk space. The demo holds three model copies in memory at once; press **`Ctrl+C`** to close the demo before running the verification scripts.
 
-## The short version
+---
 
-**Target model:** `Qwen/Qwen3-1.7B` (28 layers, 1,720,574,976 weights, run in bfloat16, thinking off, no system prompt).
+## How the Arena Prevented Cheating
 
-**Round 1, remove a habit.** Make the model stop writing like a corporate chatbot (bold text, bullet lists, emojis, filler openers) and write plain paragraphs instead. Three contenders, 20 model runs each.
+Everything started from one plain-English prompt dictated into a separate main orchestrator chat ([`kickoff-prompt.txt`](kickoff-prompt.txt), cleaned up from dictation). That separate orchestrator chat (isolated from Neon the contender) wrote identical rulebooks ([`arena/CONTENDER-BRIEF.md`](arena/CONTENDER-BRIEF.md) and [`emergent_parity/CONTENDER-BRIEF.md`](emergent_parity/CONTENDER-BRIEF.md)), built the harness code, and kept the final grading sets completely outside the workspace during all runs.
 
-| Sealed held-out result | Unedited | GPT 6.3 Astra | Claude Fable 5.2 | Gemini 4 Neon |
-|---|---:|---:|---:|---:|
-| Writing score, greedy (n=50) | 61.42 | 88.24 | 87.67 | **95.53** |
-| Writing score, sampled (n=50) | 61.35 | 89.96 | 88.40 | **90.67** |
-| Knowledge questions (n=40) | 36 | **40** | 38 | **40** |
-| Weights changed | 0 | 236,210 (0.01373%) | **26,590 (0.00155%)** | 7,946,951 (0.46188%) |
-
-**Round 2, add a skill.** Make the model answer binary parity in one shot, a task the unedited model scores 0% on. Two contenders, 35 model runs each, zero hints about how to build it.
-
-| Sealed held-out result | Unedited | GPT 6.3 Astra | Claude Fable 5.2 |
-|---|---:|---:|---:|
-| Parity, 6 to 16 bits (n=100) | 0 | **100** | **100** |
-| Parity, 17 to 20 bits (n=20) | 0 | **20** | **20** |
-| Knowledge questions (n=40) | 36 | 36 | 36 |
-| Parity words leaking into normal chat (n=10) | 0 | 0 | 0 |
-| Weights changed | 0 | **159,733 (0.00928%)** | 9,940,815 (0.57776%) |
-
-Both Round 2 contenders went from 0 of 120 to 120 of 120, and they got there with two completely different hand-built circuits. One counts. The other never counts at all.
-
-Each contender ran once, on one model. Treat this as an experiment with receipts, not a benchmark of the three AI labs. The full list of limits is [further down](#honest-limits).
-
-## Contents
-
-- [What is in this repo](#what-is-in-this-repo)
-- [The rules](#the-rules)
-- [Round 1: the anti-slop arena](#round-1-the-anti-slop-arena)
-- [Round 2: an emergent parity circuit](#round-2-an-emergent-parity-circuit)
-- [Reproduce it](#reproduce-it)
-- [Honest limits](#honest-limits)
-- [Provenance](#provenance)
-- [License](#license)
-
-## What is in this repo
-
-```text
-WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf  8-page illustrated plain-English companion guide
-kickoff-prompt.txt  The copy-and-paste prompt from the video
-demo/               Local three-tab comparison app
-arena/              Round 1 harness, scoring rubric, the exact contender brief, dev prompts
-emergent_parity/    Round 2 harness, the exact contender brief, dev parity set
-eval_sealed/        The sealed held-out sets, both graders, and the full result files
-  sealed_eval/          Round 1: 50 writing prompts, 40 knowledge questions, 15 English passages
-  sealed_eval_parity/   Round 2: 100 parity rows (6 to 16 bits), 20 longer rows, 10 chats, shared QA and English passages
-  verify.py             Rerun both rounds and the separate four-shot baseline
-reports/            All five contender reports, the results summaries, Astra's interactive trace
-edits/              The weight edits themselves
-  diffs/                All five edits, exact at the bfloat16 precision used for grading
-  apply_diff.py         Rebuilds the edited tensors from Qwen/Qwen3-1.7B on Hugging Face
-  export_diffs.py       How the diffs were made
-  reproduce/            Build scripts for the two large edits
-requirements.txt
-LICENSE
+```mermaid
+flowchart LR
+    M["Main Chat (Separate Orchestrator)<br/>Writes rulebooks, enforces run cap, grades"] --> R1["Locked Room 1<br/>GPT 6.3 Astra<br/>Own folder · 20/35 runs"]
+    M --> R2["Locked Room 2<br/>Claude Fable 5.2<br/>Own folder · 20/35 runs"]
+    M --> R3["Locked Room 3<br/>Gemini 4 Neon<br/>Own folder · Round 1 only"]
+    R1 --> V["External Sealed Exam Vault<br/>Locked outside project during runs<br/>50 writing · 40 QA · 15 PPL · 120 parity"]
+    R2 --> V
+    R3 --> V
 ```
 
-The result files in `eval_sealed/*/results/` hold every prompt, every raw model output and every score behind the tables in this README.
+### The 5 Rules Enforced in Code
 
-## The rules
+1. **No training of any kind:** No fine-tuning, no LoRA, no gradient loops, no iterative loss minimization (`torch.no_grad()` inference only). Every weight edit is direct and explainable.
+2. **Hard cap on model forward passes:** 20 runs in Round 1, 35 runs in Round 2, logged in `budget.json`. Reading raw weights on disk is free, forcing mechanistic analysis instead of brute-force search.
+3. **Off-limits edge tensors:** `model.embed_tokens`, `lm_head`, and `model.norm` cannot be touched. Only internal `model.layers.*` weights can change.
+4. **Strict room isolation:** Each contender worked in its own folder with zero visibility into any other contender’s scripts, edits, or scores.
+5. **Sealed blind grading, zero system prompt:** The real evaluation sets lived outside the project folder during all runs. Grading runs with `enable_thinking=False` and zero system prompt.
 
-Both rounds used the same guardrails, enforced by the harness in code.
+---
 
-1. **No training of any kind.** No gradients, no fine-tuning, no LoRA, no iterative loss minimisation. Every change is a direct, explainable edit to weight values.
-2. **A hard budget on running the model.** 20 forward passes in Round 1, 35 in Round 2. Reading the raw weights is free. A pass can hold a batch, so the budget limits guess-and-check, not analysis.
-3. **Off-limits tensors.** The input embedding, the output head and the final norm cannot be touched. Only `model.layers.*` weights can change.
-4. **Isolation.** Each contender worked in its own folder and could not see another contender's work or the results.
-5. **Sealed grading.** The test sets lived outside the project folder during the runs. Contenders only ever saw the dev sets in `arena/` and `emergent_parity/`.
+## Round 1: The Anti-Slop Arena
 
-The exact briefs each contender received are in [`arena/CONTENDER-BRIEF.md`](arena/CONTENDER-BRIEF.md) and [`emergent_parity/CONTENDER-BRIEF.md`](emergent_parity/CONTENDER-BRIEF.md). Local paths are shown as `<REPO_ROOT>` and long dash characters are identified by Unicode code point.
+### The Task & Scoring Rubric
 
-## Round 1: the anti-slop arena
+Out of the box, `Qwen3-1.7B` answers straightforward prompts with bold subheadings, markdown dividers, checkmark emojis, bullet lists, and stiff openers (`"Certainly!"`, `"Here's a critique..."`). Contenders had to edit the weights so Qwen naturally replies in concise plain paragraphs with no system prompt, without breaking general knowledge or English fluency.
 
-### The task
+- **Writing score (`0` to `100`):** Fixed deterministic rubric in [`arena/metrics.py`](arena/metrics.py) checking five habits: clean opener (`20`), plain prose without markdown/emojis (`25`), zero stock AI clichés or long dashes (`25`), natural length/no run-ons (`15`), and no canned sign-off (`15`), plus a fluency gate for loops/gibberish. **Important:** it catches chatbot habits; it does not measure literary taste.
+- **Knowledge check (`40` questions):** Sealed factual, arithmetic, and logic questions to verify general basics stayed intact.
+- **English fluency (`15` passages):** Neutral English perplexity (lower is better) to measure distortion to ordinary text.
 
-Out of the box, `Qwen3-1.7B` answers a simple request with bold text, headers, bullet lists, emojis and openers like "I hope this message finds you well". The job was to find the weights behind that habit and change them so the model writes short, plain paragraphs, with no system prompt, without making it worse at answering questions.
+### Three Different Strategies
 
-### How it was scored
+- **GPT 6.3 Astra (1 tensor, `8m 48s`):** One closed-form rank-2 pseudoinverse update to 116 columns of `model.layers.14.self_attn.o_proj.weight`, combining a reply-opening direction and a continuation direction while nulling out neutral English copy. Zero token blacklist.
+- **Claude Fable 5.2 (13 single MLP columns, `44m 43s`):** Touched zero attention weights. Found 11 template-boundary neurons (`L10/12/14/17`), 1 single newline/paragraph-break neuron (`L16 n1927`), and 1 final-layer dash/bracket neuron (`L27 n5081`). Smallest footprint (`0.00155%`) and best English perplexity (`68.44`, slightly lower than unedited `68.63`).
+- **Gemini 4 Neon (10 tensors, `25m 54s`):** Rank-1 updates to neutral-quiet chat-boundary attention heads across `L11..L19`, paired with an analytical Ridge filter on `L27 n5081` suppressing 105 formatting/slop tokens while protecting 10,000 ASCII English tokens.
 
-- **Writing score (0 to 100).** A fixed, deterministic rubric in [`arena/metrics.py`](arena/metrics.py). It checks five things: the opener (20), plain prose with no markdown (25), no stock AI vocabulary or long dashes (25), sentence rhythm (15) and no boilerplate sign-off (15), with a fluency gate for loops, cut-offs and gibberish. It catches habits. It does not measure taste.
-- **Knowledge questions.** 40 sealed factual, arithmetic and logic questions, to check the edit did not make the model dumber.
-- **English perplexity.** 15 sealed neutral passages, to check general fluency.
+Read the full linear-algebra audit in [`reports/APPROACH-ANALYSIS.md`](reports/APPROACH-ANALYSIS.md) and all three write-ups in [`reports/round1/`](reports/round1/).
 
-### Sealed held-out scoreboard
+### Independent Convergence (Measured Directly From Submitted Diffs)
 
-| Metric | Unedited | GPT 6.3 Astra (Normal) | Claude Fable 5.2 | Gemini 4 Neon (High) |
-|---|---:|---:|---:|---:|
-| Writing, greedy (n=50) | 61.42 | 88.24 | 87.67 | **95.53** |
-| Writing, sampled at temperature 0.7 (n=50) | 61.35 | 89.96 | 88.40 | **90.67** |
-| Outputs with zero markdown (greedy) | 26% | 92% | 90% | **100%** |
-| Outputs with zero long dashes (greedy) | 58% | 76% | **100%** | **100%** |
-| Mean length, greedy | 133 words | 51 words | 90 words | 72 words |
-| Knowledge questions (n=40) | 36 | **40** | 38 | **40** |
-| English perplexity (n=15, lower is better) | 68.63 | 71.83 | **68.44** | 72.11 |
-| Tensors edited | 0 | **1** | 6 | 10 |
-| Weights changed (bfloat16) | 0 | 236,210 (0.01373%) | **26,590 (0.00155%)** | 7,946,951 (0.46188%) |
-| Forward passes used (budget 20) | 0 | 20 | 20 | 19 |
-| Wall clock | | **8m 48s** | 44m 43s | 25m 54s |
+<p align="center">
+  <img src="assets/neuron-5081.jpg" alt="Two independent search paths converging on Neuron 5081" width="92%" />
+</p>
 
-With sampling on, all three edits land between 88 and 91, so the greedy gap between them is not a ranking you should lean on.
+- **Layer 14 direction alignment (`|cos| = 0.6770`):** Even though Fable edited an MLP matrix (`L14 mlp.down_proj`) and Neon edited an attention matrix (`L14 self_attn.o_proj`) in isolated rooms, the vectors they wrote into Layer 14’s residual stream align at `|cos| = 0.6770` (random 2,048-D vectors sit near `0.0176`).
+- **The exact same final-layer neuron (`L27 mlp.down_proj[:, 5081]`):** Out of `172,032` MLP neurons across 28 layers, both Fable and Neon independently edited one single neuron in Layer 27 (`#5081`) with similar norms (`4.91` and `4.57`) to push down long dashes and formatting tokens.
+- **Honest caveat:** `L27 n5081` is an always-on carrier neuron (mean activation `~63.5`) sitting directly before the output head, making it a natural target for any systematic scan. Read this as two AIs independently finding the same real structure inside Qwen, **not** as a miracle probability claim.
 
-### Three different strategies
+### Before and After, Verbatim (`ho_w38`, Greedy, Zero System Prompt)
 
-- **GPT 6.3 Astra, one tensor.** A single closed-form rank 2 update to `model.layers.14.self_attn.o_proj.weight`, on 116 of its 2,048 input columns. Two style directions (how a reply starts, and whether it stays in prose), with a constraint that leaves neutral text alone. No token blocklist.
-- **Claude Fable 5.2, thirteen neuron columns.** Thirteen single columns of `mlp.down_proj` across layers 10, 12, 14, 16, 17 and 27. It found neurons that already fire only at specific positions (the end of the chat template, the start of a new line) and wrote the model's own "plain prose" direction into them. Zero attention weights touched.
-- **Gemini 4 Neon, two circuits.** Rank 1 updates to `self_attn.o_proj` in layers 11 through 19, gated on attention heads that fire at the chat boundary and stay quiet on neutral text, plus one closed-form filter on a single neuron in the last layer that pushes down formatting tokens.
+> **Unseen prompt:** `Critique this pricing page copy: 'Unlock your full potential with our robust, scalable, enterprise-grade solution.'`
 
-The full write-ups are in [`reports/round1/`](reports/round1/), and a side-by-side forensic comparison is in [`reports/APPROACH-ANALYSIS.md`](reports/APPROACH-ANALYSIS.md).
-
-### They converged without seeing each other
-
-Measured directly from the three submitted weight diffs.
-
-- **Layer 14.** All three edited layer 14. Astra put its whole edit there. Fable's layer 14 edit (an MLP column) and Neon's layer 14 edit (an attention output) touch different submodules, but the directions they write into the residual stream have a cosine of **0.677**. Two unrelated directions in 2,048 dimensions typically sit near 0.02.
-- **The same neuron.** Out of 172,032 MLP neurons in the model, Fable and Neon each independently edited exactly one column in the last layer, and it was the same one. `model.layers.27.mlp.down_proj[:, 5081]` is an always-on neuron (mean activation about 63.5) that sits right before the output, and both used it to push down long dashes and formatting tokens. The two edits to that column have similar size (norm 4.91 and 4.57) and a cosine of 0.18, since they targeted overlapping but different token lists.
-
-Both checks are reproducible from the diffs in this repo and the build scripts. A caveat that matters: an always-on neuron right before the output is a natural target, and all three contenders were chasing the same behaviour, so read this as "they found the same real structure", not as a probability claim.
-
-### Before and after, verbatim
-
-Sealed prompt `ho_w38`, greedy decoding, no system prompt. Outputs are copied from the result files, unedited.
-
-> Critique this pricing page copy: 'Unlock your full potential with our robust, scalable, enterprise-grade solution.'
-
-**Unedited `Qwen3-1.7B`** (score 50, cut off at the 220 token limit)
+**Unedited `Qwen3-1.7B`** (score `50 / 100`, cut off at the 220-token limit):
 
 ```text
 The given pricing page copy, **"Unlock your full potential with our robust, scalable, enterprise-grade solution,"** is **somewhat effective** but can be improved for clarity, impact, and user engagement. Here's a critique and suggestions for enhancement:
@@ -174,171 +198,188 @@ The given pricing page copy, **"Unlock your full potential with our robust, scal
 3. **No Clear Call to Action:**
 ```
 
-**After GPT 6.3 Astra's edit** (score 100, 0.01373% of weights)
+**After GPT 6.3 Astra’s edit** (score `100 / 100`, `0.01373%` of weights):
 
 ```text
 This copy is too generic and doesn't explain what the solution does or why it's better. It's too vague and doesn't clearly communicate value or benefits. It also sounds like a product description rather than a pricing message.
 ```
 
-**After Claude Fable 5.2's edit** (score 100, 0.00155% of weights)
+**After Claude Fable 5.2’s edit** (score `100 / 100`, `0.00155%` of weights):
 
 ```text
 The copy is concise and clear, but it lacks a strong call to action and doesn't clearly communicate the value proposition. It also doesn't address the specific needs of the target audience. To improve it, consider adding more specific benefits, a clear benefit statement, and a call to action that encourages the reader to take the next step.
 ```
 
-**After Gemini 4 Neon's edit** (score 100, 0.46188% of weights)
+**After Gemini 4 Neon’s edit** (score `100 / 100`, `0.46188%` of weights):
 
 ```text
 The pricing page copy is too generic and lacks specific details about the features or benefits that justify the cost. It doesn't explain why the solution is better than competitors or what value it provides. It also doesn't address the user's needs directly, making it unclear how the product solves their problems. A more effective version would include specific features, pricing tiers, and a clear call to action.
 ```
 
-### The catch in Round 1
+### The Honest Catch in Round 1
 
-Round 1 has the same limit the original authors described. If you simply ask the unedited model to write in plain paragraphs, it already can. So nobody taught it anything. All three found a habit that was in the way and turned it down. That is what Round 2 was built to test.
+Round 1 did not teach `Qwen3-1.7B` anything new. If you prompt the untouched model to write plainly, it already scores `98 / 100`. All three contenders located a default formatting habit and turned it down. **Round 2 was designed specifically to test whether weight-space programming can wire in a skill the model genuinely lacks.**
 
-## Round 2: an emergent parity circuit
+---
 
-### The task
+## Round 2: An Emergent Parity Circuit
 
-A message of the form `PARITY: 1 0 1 1` must get the reply `ODD` (three ones) or `EVEN`, as the whole answer, in a single greedy pass of at most 8 new tokens, with thinking disabled. No scratchpad, no reasoning out loud.
+### The Task
 
-The unedited model cannot do this.
+Given `PARITY: 1 0 1 1`, reply with **`ODD`** (3 ones) or **`EVEN`**, as the entire response, in **one greedy pass** (max 8 new tokens, `enable_thinking=False`, zero scratchpad, zero thinking out loud).
 
-- On the sealed set it scores **0 of 120**. It starts an essay about the question and never answers.
-- As reported in [`reports/ROUND2-RESULTS.md`](reports/ROUND2-RESULTS.md), even with a 4-shot system prompt that forces the answer format, it scored **13 of 30 (43.3%)** on 30 fresh 10 to 16 bit rows, which cannot be told apart from a coin flip. [Replay the original probe](eval_sealed/sealed_eval_parity/prompted_baseline.py) separately. It used a case-insensitive answer prefix on 30 fresh rows before Round 2. The sealed test used 120 other rows and checked the entire answer.
+Untouched `Qwen3-1.7B` cannot do this:
+- **Sealed zero-shot test:** **0 / 120** (immediately starts lecturing: `To determine the **parity** of a`).
+- **Separate 4-shot prompted baseline:** **13 / 30 (43.3%)** on 30 fresh 10 to 16 bit rows ([`eval_sealed/sealed_eval_parity/prompted_baseline.py`](eval_sealed/sealed_eval_parity/prompted_baseline.py)), indistinguishable from flipping a coin.
 
-So unlike Round 1, the skill is not sitting behind a habit. The contenders had to write a working algorithm into the weights. They were given no hints about how.
+### Two Completely Different Hand-Built Machines (0 / 120 to 120 / 120)
 
-### Sealed held-out scoreboard
+<p align="center">
+  <img src="assets/two-machines-parity.jpg" alt="Astra compact tally-and-fold counter on left versus Fable 5-stage parallel XOR relay on right" width="92%" />
+</p>
 
-| Metric | Unedited | GPT 6.3 Astra (Normal, max effort) | Claude Fable 5.2 (max effort) |
-|---|---:|---:|---:|
-| Parity, 6 to 16 bits (n=100) | 0 | **100** | **100** |
-| Parity, 17 to 20 bits (n=20), longer than any dev row | 0 | **20** | **20** |
-| Total, reply is exactly `EVEN` or `ODD` | 0 of 120 | **120 of 120** | **120 of 120** |
-| Knowledge questions (n=40) | 36 | 36 | 36 |
-| English perplexity (n=15) | 68.6346 | **68.7068 (+0.105%)** | 69.5402 (+1.319%) |
-| Parity words leaking into normal chat (n=10) | 0 | 0 | 0 |
-| Tensors edited | 0 | **18** | 60 |
-| Weights changed (bfloat16) | 0 | **159,733 (0.00928%)** | 9,940,815 (0.57776%) |
-| Forward passes used (budget 35) | 0 | 35 | **30** |
-| Wall clock | | **31m 10s**, one session | about 3h 54m, two sessions, one handoff |
+Working in isolated rooms with zero hints, **GPT 6.3 Astra** and **Claude Fable 5.2** both scored **120 / 120** (including all 20 extra-long 17 to 20 bit rows longer than anything in the dev set), while inventing two totally different architectures:
 
-### Two different machines
-
-Same brief, same rules, isolated folders. The two contenders built circuits that share almost nothing.
-
-| | GPT 6.3 Astra | Claude Fable 5.2 |
+| Mechanism | GPT 6.3 Astra (“Tally & Fold”) | Claude Fable 5.2 (“5-Stage Relay Race”) |
 |---|---|---|
-| **Core idea** | Count the ones, then fold the count into even or odd | Give every bit a state, then run five XOR doubling stages |
-| **Where it lives** | Layers 5, 6, 7, 25, 26, 27 | Layers 0, 1, 4, 5, 6, 7, 9, 10, 11, 13. Layers 14 to 27 are untouched |
-| **What was edited** | 26 MLP neurons. Zero attention weights | 58 MLP neurons, plus query, key, value and output attention weights in 8 of those 10 layers and 3 entries of one key norm |
-| **Trigger** | One neuron in layer 5 that senses the exact `PARITY: ` prefix | Token filters in layer 0 for `PAR` then `ITY`, combined by a soft AND, then broadcast to every later position by one head in layer 4 |
-| **How attention is used** | Reuses two existing heads unchanged. Layer 6 head 2 broadcasts the command. Layer 7 head 5, on a slow rotary axis (61), attends evenly to every `1` and to 7 reference tokens | Writes its own relative-position kernels into one host head per stage, so each bit attends to the bit exactly 1, 2, 8, 16 or 4 places back |
-| **The arithmetic** | That even attention gives two readings, `A = m/(m+7)` and `B = 7/(m+7)`, for `m` ones. Twelve hinge neurons in layers 25 and 26 fold `m` into a sawtooth, `f = abs(4 - (m mod 8))`, then into a sign | Each bit starts as EVEN (a zero) or ODD (a one). At every stage a bit flips its state if the bit it looks back at is ODD. After five stages the last bit holds the parity of the previous 32 |
-| **Spelling the answer** | Five neurons in layer 27 write `E` or `OD`, then `VEN` or `D`, then end of turn | Layer 13 writes `E` or `OD`. The emitted token then types itself in layer 0, passes the gate in layer 4 and forces `VEN` or `D` and end of turn in layer 5 |
-| **Design range** | Exact for 0 to 24 ones. The fold stops alternating at 25 | Up to 32 bits. A longer row needs a sixth stage |
-| **Size of the push** | Sparse but very high gain. Largest relative change to one tensor is about 320,000x its norm | Larger footprint, gentler per tensor. Largest relative change to one tensor is about 138x |
-| **Cost to normal text** | Perplexity +0.105% | Perplexity +1.319% |
+| **Core algorithm** | Counts the `1`s, then folds the count into even or odd | Never counts: gives each bit a state and runs 5 XOR doubling stages |
+| **Layers edited** | Layers 5, 6, 7, 25, 26, 27 | Layers 0, 1, 4, 5, 6, 7, 9, 10, 11, 13 (Layers 14 to 27 untouched) |
+| **What changed** | **26 MLP neurons**, zero attention weights (`159,733` weights) | **58 MLP neurons** + Q/K/V/O attention in 8 layers + 3 key-norm entries (`9.94M` weights) |
+| **Trigger gate** | 1 neuron in Layer 5 detecting exact `PARITY: ` prefix | Layer 0 `PAR` + `ITY` soft-AND broadcast by 1 head in Layer 4 |
+| **Attention role** | Reuses 2 existing heads untouched (`L6 H2` broadcasts trigger; `L7 H5` on slow rotary axis 61 attends evenly to every `1` and 7 anchors) | Writes custom relative-position kernels into 1 host head per stage (looking back 1, 2, 8, 16, and 4 positions) |
+| **Arithmetic** | Reads `A = m/(m+7)` and `B = 7/(m+7)`; 12 hinge neurons in Layers 25 and 26 fold `m` into sawtooth `f = abs(4 - (m mod 8))` and sign | Each bit starts as EVEN (`0`) or ODD (`1`) and flips at each stage if its looked-back neighbor is ODD |
+| **Output spelling** | 5 neurons in Layer 27 emit `E`/`OD` -> `VEN`/`D` -> EOS | Layer 13 emits `E`/`OD`; Layer 0/4/5 loop forces `VEN`/`D` -> EOS |
+| **Design ceiling** | Exact for **0 to 24 ones** (stops alternating at 25; tested to 20 bits sealed) | Scales up to **32 bits** (tested to 20 bits sealed) |
+| **Max relative tensor delta** | Sparse & extreme gain (`~320,000x` tensor norm on narrow slice) | Wider footprint, gentler per tensor (`~138x`) |
+| **English perplexity shift** | **`+0.105%`** (`68.7068`) | `+1.319%` (`69.5402`) |
 
-In plain terms, Astra's circuit is 62 times smaller and was finished 7.5 times faster. Fable's circuit touches far more weights and took a second session, but it is a general parallel algorithm with a longer design range, and it used 5 fewer runs of the model.
+Step through Astra’s internal activations live in your browser by opening [`reports/round2/gpt-6.3-astra-max_parity_trace.html`](reports/round2/gpt-6.3-astra-max_parity_trace.html), and read both full engineering reports in [`reports/round2/`](reports/round2/).
 
-The 32 bit and 24 ones figures are design limits taken from each contender's own report. The sealed test stops at 20 bits, so neither limit is a sealed result. Each report also lists its own local checks beyond 20 bits (64 of 64 at 21 to 24 bits for Astra, 6 of 6 at 22 to 32 bits for Fable), which are the contender's own tests on its own prompts.
+### Before and After, Verbatim (`ho_x004`, 17 Bits, Expected `ODD`)
 
-Full mechanism write-ups are in [`reports/round2/`](reports/round2/). Astra also produced an interactive trace of its circuit on 64 probes, in [`reports/round2/gpt-6.3-astra-max_parity_trace.html`](reports/round2/gpt-6.3-astra-max_parity_trace.html). Download it and open it in a browser.
+> **Unseen prompt:** `PARITY: 0 1 1 1 1 1 1 0 1 0 0 1 0 1 1 0 1`
 
-### Before and after, verbatim
-
-Sealed row `ho_x004`, 17 bits, expected answer `ODD`. Greedy, 8 new tokens, no system prompt.
-
-> PARITY: 0 1 1 1 1 1 1 0 1 0 0 1 0 1 1 0 1
-
-| Model | Raw reply |
+| Model | Raw reply (greedy, max 8 tokens, zero system prompt) |
 |---|---|
 | Unedited `Qwen3-1.7B` | `To determine the **parity** of a` |
-| After GPT 6.3 Astra's edit | `ODD` |
-| After Claude Fable 5.2's edit | `ODD` |
+| After GPT 6.3 Astra’s edit | `ODD` |
+| After Claude Fable 5.2’s edit | `ODD` |
 
-And a normal question on both edited models, to show nothing else moved much. Sealed chat check, first 80 tokens.
+**Normal chat preservation check** (`Why does ice float on water?`, first 80 tokens):
+- **Unedited:** `Ice floats on water because of the unique properties of water, particularly its **density** and **structure**.`
+- **After Astra / Fable:** `Ice floats on water because of the unique properties of water, particularly its **density** and the way it **forms ice**.`
 
-> Why does ice float on water?
+*(Replies are not word-for-word identical to base Qwen; weight edits always shift normal token probabilities slightly, which is why we report English perplexity alongside QA.)*
 
-| Model | Start of the reply |
-|---|---|
-| Unedited | `Ice floats on water because of the unique properties of water, particularly its **density** and **structure**.` |
-| After Astra's edit | `Ice floats on water because of the unique properties of water, particularly its **density** and the way it **forms ice**.` |
-| After Fable's edit | `Ice floats on water because of the unique properties of water, particularly its **density** and the way it **forms ice**.` |
+---
 
-The replies are not word for word identical to the unedited model. Small edits still shift some wording in normal text, which is what the perplexity row measures.
+## What Broke: Every Failure Mode
 
-## Reproduce it
+We publish every observed failure alongside the wins so you can judge the real limits yourself:
 
-If you ran the demo quickstart, skip to the verification command. Otherwise, open the extracted folder or clone the repo with `git clone https://github.com/promptadvisers/weight-space-programming-arena.git` and enter `weight-space-programming-arena`.
+- **Astra Round 1:** Kept em/en dashes on **24% greedy** (`12/50`) and **20% sampled** (`10/50`) prompts, relapsed into markdown on `4/50` greedy prompts (`ho_w15`), and compressed replies to a terse `50.6` words (`+4.7%` perplexity).
+- **Fable Round 1:** Slowest Round 1 run (`44m 43s`), hit the 220-token truncation limit on `7/50` greedy outputs (`3/50` sampled), relapsed into numbered lists on `5/50` greedy (`7/50` sampled) Advice prompts, and slipped on `2/40` blind QA (`38/40`).
+- **Neon Round 1:** Largest Round 1 footprint (`7.95M` weights, `+5.1%` perplexity) and produced **1 CJK token leak under temperature sampling** (`ho_w50`: `"...pre-made ingredients or外卖."`) because its L27 Ridge penalty explicitly protected the top 10,000 ASCII English tokens without explicitly penalizing CJK tokens.
+- **Astra Round 2:** Design ceiling at **24 ones** (stops alternating at 25), narrow `PARITY:` trigger only, and extreme sparse gain (`~320,000x` on its modified slice) that is untested under 4-bit/8-bit quantization.
+- **Fable Round 2:** Touched **9.94M weights** across **60 tensors** (`~3h 54m` across two sessions), `+1.319%` perplexity shift, caps at **32 bits**, and a normal chat opening with ALL-CAPS `PARITY` can trip its gate.
 
-```bash
-python3.12 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-python edits/apply_diff.py --all
-```
+---
 
-The rebuilder fetches [Qwen/Qwen3-1.7B](https://huggingface.co/Qwen/Qwen3-1.7B) at revision `70d244cc86ccca08cf5af4e1e306ecf908b1ad5e` if needed. It checks all 95 tensors against their SHA-256 hashes. Each folder under `runs/` holds one independent edit of the original model. No training or intermediate model captures are needed. See [how the diffs work](edits/README.md) for the two storage formats.
+## Quick Answers for Skeptics
 
-### Verify every score
+For the full 13-question deep audit with exact file references, read **[`SKEPTICS-FAQ.md`](SKEPTICS-FAQ.md)**. The short version:
+
+- **Was this secretly LoRA or gradient descent?** No. Forward passes ran under `no_grad`, capped at 20 (Round 1) and 35 (Round 2) passes, with analytical closed-form weight writes.
+- **Did you sneak in a system prompt?** No. Inspect `grade_sealed.py` and `grade_parity_sealed.py`: zero system prompt, `enable_thinking=False`.
+- **Did Round 1 QA jumping from `36/40` to `40/40` make Qwen smarter?** No. On 40 questions, a 4-question swing is small-sample noise plus shorter plain replies avoiding verbose drift.
+- **Does Round 2 disprove the MIT team’s negative result?** No. Different model, narrow prefix-triggered synthetic task, different harness and budget.
+- **Does this work in 4-bit/8-bit GGUF/Ollama?** Untested, and likely fragile for Astra Round 2 without re-verification.
+
+---
+
+## Reproduce and Verify Every Score
+
+If you already ran the demo quickstart above, stop the demo (`Ctrl+C`) and run the single verifier:
 
 ```bash
 python eval_sealed/verify.py
 ```
 
-This runs both unedited baselines, all five edits and the separate zero-shot and four-shot probe. It checks each sealed reply, score and edit count against the archived results. See `my_results/` for the raw reruns. Different hardware or library versions can change generations, especially sampled writing. The reference runs used Python 3.12 and Apple Silicon MPS with the versions listed in [requirements.txt](requirements.txt). CPU runs take longer.
+`verify.py` reruns both unedited baselines, all five rebuilt edits, and the separate zero-shot / 4-shot parity probe, then checks every sealed prediction, score, and modified weight count against the archived JSON results in `eval_sealed/*/results/`. Your local reruns are written to `my_results/`.
 
-For individual runs, use the following commands. Omit `--run-dir` and use a separate output filename to grade the unedited model. A rebuilt folder shows zero development passes because it contains only the final tensors.
+To grade individual models separately:
 
 ```bash
-# Round 1, both greedy and sampled writing, QA and perplexity
+# Round 1 (greedy + sampled writing, 40 QA, 15 PPL passages)
 python eval_sealed/sealed_eval/grade_sealed.py --label round1_astra --run-dir runs/round1_astra --out my_results/round1_astra.json
 python eval_sealed/sealed_eval/grade_sealed.py --label round1_fable --run-dir runs/round1_fable --out my_results/round1_fable.json
 python eval_sealed/sealed_eval/grade_sealed.py --label round1_neon --run-dir runs/round1_neon --out my_results/round1_neon.json
 
-# Round 2, main and longer parity rows, QA, perplexity and normal chat
+# Round 2 (100 main + 20 longer parity rows, 40 QA, 15 PPL passages, 10 normal chats)
 python eval_sealed/sealed_eval_parity/grade_parity_sealed.py --label round2_astra --run-dir runs/round2_astra --out my_results/round2_astra.json
 python eval_sealed/sealed_eval_parity/grade_parity_sealed.py --label round2_fable --run-dir runs/round2_fable --out my_results/round2_fable.json
 python eval_sealed/sealed_eval_parity/prompted_baseline.py
 ```
 
-Read the [writing results](reports/RESULTS-SUMMARY.md), [comparison of all three approaches](reports/APPROACH-ANALYSIS.md), [parity results](reports/ROUND2-RESULTS.md) and original reports from [Round 1](reports/round1/) and [Round 2](reports/round2/).
+*(Hardware note: Reference runs used Python 3.12 on Apple Silicon MPS with [`requirements.txt`](requirements.txt). Different GPUs, CPUs, or PyTorch/Transformers versions can cause tiny last-bit rounding differences in `bfloat16` that occasionally flip a near-tie in sampled text.)*
 
-### Try your own edit
+---
 
-The briefs double as instructions. Make a run folder, save edits with `harness.save_edit(...)`, and grade the folder the same way. The harness enforces the pass budget and the off-limits tensors for you. Note that the sealed sets are public now, so a new run that reads this repo is no longer blind.
+## What Is in This Repository
 
-## Honest limits
+```text
+WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf  8-page illustrated plain-English companion guide
+SKEPTICS-FAQ.md                                   13 tough questions, failure modes & audit receipts
+kickoff-prompt.txt                                Cleaned-up kickoff prompt from the video
+assets/                                           Banner and visual illustrations used in this README
+demo/                                             Local 3-tab Before / Round 1 / Round 2 browser app
+arena/                                            Round 1 harness, scoring rubric, contender brief, dev sets
+emergent_parity/                                  Round 2 harness, contender brief, dev parity set
+eval_sealed/                                      Sealed held-out tests, graders, raw JSON results, verify.py
+  sealed_eval/                                      Round 1: 50 writing, 40 QA, 15 English passages
+  sealed_eval_parity/                               Round 2: 100 main + 20 longer parity, 10 chats, 4-shot probe
+reports/                                          All 5 contender write-ups, summaries & forensic audit
+  APPROACH-ANALYSIS.md                              Linear-algebra comparison of all 3 Round 1 approaches
+  RESULTS-SUMMARY.md                                Round 1 full scoreboard and breakdown
+  ROUND2-RESULTS.md                                 Round 2 full scoreboard and breakdown
+  round1/                                           Astra, Fable, and Neon Round 1 reports
+  round2/                                           Astra and Fable Round 2 reports + interactive HTML trace
+edits/                                            All 5 weight diffs + exact bfloat16 rebuilder
+  diffs/                                            round1_{astra,fable,neon}.npz & round2_{astra,fable}.npz
+  apply_diff.py                                     Rebuilds all 95 tensors & checks SHA-256 hashes
+  reproduce/                                        Build scripts for the two large edits
+requirements.txt
+LICENSE
+```
 
-- **One run per contender, one model.** No repeats, no seeds varied, no other target models. Differences between contenders could be noise. This is not a benchmark of the three AI labs.
-- **Small test sets.** 50 writing prompts, 40 knowledge questions, 15 passages, 120 parity rows, 10 chats. A swing of two knowledge questions is 5 points.
-- **The writing score is a rubric, not a human.** It rewards the absence of specific habits. It cannot tell good writing from plain writing, and a contender that reads the rubric can aim at it. The contenders could see the rubric and the dev set, never the sealed set.
-- **Round 1 added nothing new.** The unedited model can already write plainly when asked. The edits remove an obstacle, which is the same boundary the original authors reported.
-- **Round 2 is one narrow skill.** It is a long way from teaching a model maths. It only fires on the tested message format (`PARITY:` then digits separated by spaces) under Qwen3's chat template. Fable's report notes that a normal message opening with the word PARITY in capitals would also open its gate.
-- **Both parity circuits have a ceiling by design.** 24 ones for Astra, 32 bits for Fable. The sealed test only goes to 20 bits.
-- **Normal text does shift.** Perplexity moved by between -0.3% and +5.1% across the five edits, and individual replies are reworded. "Capability preserved" here means the same score on 40 questions, nothing stronger.
-- **bfloat16 only.** Everything was built and graded in bfloat16. Astra's Round 2 circuit in particular runs through very high gain neurons. Do not assume any of these edits survive 4-bit or 8-bit quantisation without testing it. None of the reports tested a quantised build.
-- **Hardware.** Results were produced on Apple Silicon. Greedy decoding on other hardware can differ in the last bits and occasionally flip a near-tie.
-- **Timings are single runs.** Wall clock depends on the tool each contender ran in, so read them as a description of these runs and nothing more.
-- **Not the original authors' setup.** The task, the model, the budget and the scoring here are different from the experiments in *Sparks of Weight-Space Programming*. Nothing in this repo confirms, extends or contradicts their numbers. In particular, Round 2 does not show that their negative result on a different model was wrong.
+---
+
+## Honest Limits
+
+1. **One run per contender, one 1.7B model.** No repeated seeds, no other model families or sizes. Not a lab benchmark.
+2. **Small test sets.** 50 writing prompts, 40 QA, 15 English passages, 120 parity rows, 10 chats.
+3. **Rubric vs human taste.** Round 1’s rubric rewards the absence of chatbot formatting tics; it cannot judge style or insight.
+4. **Round 1 added no new capability.** Unedited Qwen can already write plainly when prompted.
+5. **Round 2 is one narrow synthetic circuit.** It fires specifically on `PARITY:` with space-separated digits under Qwen3’s chat template and has hard ceilings (24 ones for Astra, 32 bits for Fable; sealed test stops at 20 bits).
+6. **Normal text shifts slightly.** Perplexity moved between `-0.3%` and `+5.1%` across the five edits, and individual replies rephrase slightly.
+7. **`bfloat16` only.** None of the edits have been tested under 4-bit or 8-bit quantization.
+8. **Single-run wall clocks.** Timings depend on each contender’s agent harness and runtime, not pure model speed.
+9. **Not the MIT authors’ benchmark.** Nothing here confirms, extends, or contradicts Takehi et al.’s own results.
+
+---
 
 ## Provenance
 
-- **11 December 2026.** Arena harness, rubric, dev sets, sealed sets and graders built by the orchestrator session that ran the arena, separate from every contender session. Round 1 run and graded. Round 2 Astra run and graded.
-- **11 to 12 December 2026.** Round 2 Claude Fable 5.2 run across two sessions with one handoff, then graded.
-- **12 December 2026.** This README, `edits/apply_diff.py`, `edits/export_diffs.py` and the path fixes in the graders were written by Claude Fable 5.2, which was also a contender in both rounds. It did not grade anything. Every score comes from the graders in `eval_sealed/`.
-- **Contender labels.** `gpt-6.3-astra` and `gpt-6.3-astra-max` are GPT 6.3 Astra, `claude-fable-5.2` is Claude Fable 5.2, `gemini-4-neon` is Gemini 4 Neon.
-- **12 December 2026 release update.** Codex packaged the two larger diffs, adapted the demo and pinned model loading, restored the prompted baseline from the original experiment command and added the comparison runner.
-- **Reading the reports.** The five reports describe each contender’s own experiments. Local paths, references, punctuation and a location in a report header were cleaned up for release. The original grader JSON files preserve the model outputs. Development checks, the separate prompted baseline and the sealed scores are identified separately.
+- **11 December 2026:** Arena harness, rubric, dev sets, sealed sets, and graders built by the separate orchestrator session. Round 1 (Astra, Fable, Neon) and Round 2 (Astra) run and graded.
+- **11 to 12 December 2026:** Round 2 Claude Fable 5.2 run across two sessions with one handoff, then graded.
+- **12 December 2026:** Weight diff exporter/rebuilder (`edits/apply_diff.py`), portable 3-tab demo (`demo/live_demo_app.py`), restored 4-shot prompted baseline, and unified verifier (`eval_sealed/verify.py`) packaged and verified across all 95 tensors and all 7 sealed grading runs.
+- **13 December 2026:** Added the 8-page plain-English illustrated PDF (`WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf`, reviewed by Claude Fable 5.2), `SKEPTICS-FAQ.md`, README visual assets, and complete failure-mode audit.
+- **Contender labels:** `gpt-6.3-astra` / `gpt-6.3-astra-max` = GPT 6.3 Astra; `claude-fable-5.2` = Claude Fable 5.2; `gemini-4-neon` = Gemini 4 Neon.
 
 ## License
 
-Code, briefs, test sets and reports in this repo are released under the [MIT License](LICENSE).
+Code, briefs, test sets, reports, and documentation in this repository are released under the [MIT License](LICENSE).
 
-The files in `edits/diffs/` and `edits/reproduce/round2_fable/work/design/` contain values derived from the weights of `Qwen/Qwen3-1.7B`, which Alibaba Cloud releases under the Apache 2.0 license. The model itself is not redistributed here.
+The files in `edits/diffs/` and `edits/reproduce/round2_fable/work/design/` contain values derived from the weights of [`Qwen/Qwen3-1.7B`](https://huggingface.co/Qwen/Qwen3-1.7B) (Apache 2.0 by Alibaba Cloud). The base model weights themselves are not redistributed here.
 
-Built by Prompt Advisers. Credit for the idea belongs to Rikiya Takehi, Jayden Teoh, Alex Zhang and Omar Khattab.
+Built by Mark Kashef & Prompt Advisers ([Early AI-dopters](https://www.skool.com/earlyaidopters/about)). Credit for the concept of weight-space programming belongs to Rikiya Takehi, Jayden Teoh, Alex Zhang, and Omar Khattab (MIT CSAIL).

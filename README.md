@@ -8,7 +8,7 @@
 
 Can you change how a chatbot writes by editing its weights by hand? I gave GPT 6.3 Astra, Claude Fable 5.2 and Gemini 4 Neon the same small model and the same rules. Then I asked two of them to give it a new skill.
 
-Start with [the kickoff prompt shown in the video](kickoff-prompt.txt), cleaned up from my dictation. The main chat turned it into the [Round 1 writing rulebook](arena/CONTENDER-BRIEF.md). The [Round 2 parity rulebook](emergent_parity/CONTENDER-BRIEF.md) came later.
+Start with [the 8-page plain-English illustrated guide](WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf) for the non-technical walkthrough, or jump straight into [the kickoff prompt shown in the video](kickoff-prompt.txt), cleaned up from my dictation. The main chat turned it into the [Round 1 writing rulebook](arena/CONTENDER-BRIEF.md). The [Round 2 parity rulebook](emergent_parity/CONTENDER-BRIEF.md) came later.
 
 ## Run the three-tab demo
 
@@ -65,6 +65,7 @@ Each contender ran once, on one model. Treat this as an experiment with receipts
 ## What is in this repo
 
 ```text
+WEIGHT-SPACE-PROGRAMMING-PLAIN-ENGLISH-GUIDE.pdf  8-page illustrated plain-English companion guide
 kickoff-prompt.txt  The copy-and-paste prompt from the video
 demo/               Local three-tab comparison app
 arena/              Round 1 harness, scoring rubric, the exact contender brief, dev prompts
